@@ -1,0 +1,746 @@
+import SwiftUI
+import MapKit
+import UniformTypeIdentifiers
+
+struct HikeFormView: View {
+    @EnvironmentObject var store: HikeStore
+    @State var hike: Hike
+    var onSave: (Hike) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var showDifficultyPicker = false
+    @State private var suggestion: RouteData?
+    @State private var showWarnings = false
+    
+    @State private var media: [URL] = []
+    @State private var addedURLs: [URL] = []
+    @State private var toTrash: [URL] = []
+    @State private var dropTargeted = false
+    @State private var mediaNotice: String?
+
+    private let weatherChips: [(icon: String, word: String)] = [
+        ("sun.max.fill", "soleil"), ("cloud.sun.fill", "nuages"), ("cloud.fill", "nuageux"),
+        ("cloud.rain.fill", "pluie"), ("cloud.bolt.rain.fill", "orages"),
+        ("snowflake", "neige"), ("cloud.fog.fill", "brouillard")
+    ]
+
+    private var hours: Binding<Int> {
+        Binding(get: { hike.durationMinutes / 60 },
+                set: { hike.durationMinutes = max($0, 0) * 60 + hike.durationMinutes % 60 })
+    }
+    private var minutes: Binding<Int> {
+        Binding(get: { hike.durationMinutes % 60 },
+                set: { hike.durationMinutes = (hike.durationMinutes / 60) * 60 + min(max($0, 0), 59) })
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            titleBar
+            Divider()
+            ScrollView {
+                VStack(spacing: 16) {
+                    gpxCard
+                    routeCard
+                    effortCard
+                    conditionsCard
+                    filesCard
+                    remarkCard
+                }
+                .padding(20)
+            }
+            Divider()
+            buttonBar
+        }
+        .frame(width: 560, height: 720)
+        .task(id: hike.gpxFile) { await loadSuggestion() }
+        .onAppear { refreshMedia() }
+        .onChange(of: hike.photoFolder) { _, _ in refreshMedia() }
+        .onChange(of: hike.name) { _, _ in if hike.photoFolder.isEmpty { refreshMedia() } }
+        .alert("Vérifie avant d'enregistrer", isPresented: $showWarnings) {
+            Button("Enregistrer quand même") { save() }
+            Button("Corriger", role: .cancel) {}
+        } message: {
+            Text(warnings.map { "• \($0)" }.joined(separator: "\n"))
+        }
+    }
+
+    // MARK: En-tête et boutons
+
+    private var titleBar: some View {
+        HStack {
+            Image(systemName: "mountain.2.fill").font(.title2).foregroundStyle(.tint)
+            Text(hike.name.isEmpty ? "Nouvelle randonnée" : hike.name)
+                .font(.title2.bold()).lineLimit(1)
+            Spacer()
+        }
+        .padding(.horizontal, 20).padding(.vertical, 14)
+    }
+
+    private var buttonBar: some View {
+        HStack {
+            if hike.name.isEmpty {
+                Label("Le nom est obligatoire", systemImage: "exclamationmark.circle")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+            Spacer()
+            Button("Annuler") {
+                for url in addedURLs { store.removeMedia(url) }
+                dismiss()
+            }
+            .keyboardShortcut(.cancelAction)
+            Button("Enregistrer") {
+                if warnings.isEmpty { save() } else { showWarnings = true }
+            }
+            .keyboardShortcut(.defaultAction)
+            .buttonStyle(.borderedProminent)
+            .disabled(hike.name.isEmpty)
+        }
+        .padding(14)
+    }
+
+    // MARK: Cartes
+
+    private var gpxCard: some View {
+        card("Fichier GPX", icon: "doc.text") {
+            HStack {
+                Text(hike.gpxFile.isEmpty ? "Aucun fichier choisi" : hike.gpxFile)
+                    .lineLimit(1).truncationMode(.middle)
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                Button("Choisir…") { pickGPX() }
+                if !hike.gpxFile.isEmpty {
+                    Button("Retirer") { hike.gpxFile = "" }
+                }
+            }
+            if hike.gpxFile.isEmpty {
+                Text("Choisis un GPX pour remplir en un clic le départ, l'arrivée, la distance, le dénivelé et la durée.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if suggestionDiffers, let s = suggestion { suggestionBanner(s) }
+        }
+    }
+
+    private func suggestionBanner(_ s: RouteData) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "wand.and.stars").foregroundStyle(.tint)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Valeurs détectées dans le GPX").font(.subheadline.bold())
+                Text(suggestionSummary(s)).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Appliquer") { applySuggestion() }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+        }
+        .padding(10)
+        .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private var routeCard: some View {
+        card("Itinéraire", icon: "map") {
+            field("Sommet") { TextField("Nom du sommet / itinéraire", text: $hike.name) }
+            field("Date") { DateField(date: $hike.date) }
+            field("Statut") {
+                Toggle("Prévue (pas encore faite)", isOn: $hike.isPlanned)
+                    .toggleStyle(.switch)
+            }
+            field("Canton") { TextField("Ex. Vaud", text: $hike.canton) }
+            field("Départ") { TextField("lat, lon", text: $hike.start) }
+            field("Arrivée") { TextField("lat, lon", text: $hike.end) }
+        }
+    }
+
+    private var effortCard: some View {
+        card("Effort", icon: "figure.hiking") {
+            HStack(spacing: 8) {
+                difficultyButton
+                Text("Échelle CAS").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+            }
+
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                EditTile(icon: "point.topleft.down.to.point.bottomright.curvepath", label: "Distance") {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        DecimalField(value: $hike.distanceKm, maxDecimals: 2)
+                            .textFieldStyle(.plain).font(.title3.bold()).frame(minWidth: 40)
+                        Text("km").foregroundStyle(.secondary)
+                    }
+                }
+                EditTile(icon: "clock", label: "Durée") {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        TextField("0", value: hours, format: .number.grouping(.never))
+                            .textFieldStyle(.plain).font(.title3.bold())
+                            .multilineTextAlignment(.trailing).frame(width: 34)
+                        Text("h").foregroundStyle(.secondary)
+                        TextField("0", value: minutes, format: .number.grouping(.never))
+                            .textFieldStyle(.plain).font(.title3.bold())
+                            .multilineTextAlignment(.trailing).frame(width: 34)
+                        Text("min").foregroundStyle(.secondary)
+                    }
+                }
+                EditTile(icon: "arrow.up.right", label: "Dénivelé +") {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        DecimalField(value: $hike.ascent, maxDecimals: 1)
+                            .textFieldStyle(.plain).font(.title3.bold()).frame(minWidth: 40)
+                        Text("m").foregroundStyle(.secondary)
+                    }
+                }
+                EditTile(icon: "arrow.down.right", label: "Dénivelé −") {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        DecimalField(value: $hike.descent, maxDecimals: 1)
+                            .textFieldStyle(.plain).font(.title3.bold()).frame(minWidth: 40)
+                        Text("m").foregroundStyle(.secondary)
+                    }
+                }
+            }
+            Text("Tu peux écrire un point ou une virgule : les deux fonctionnent.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var difficultyButton: some View {
+        Button { showDifficultyPicker = true } label: {
+            HStack(spacing: 6) {
+                Text(hike.difficulty).font(.headline)
+                Image(systemName: "chevron.up.chevron.down").font(.caption)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 4)
+            .background(difficultyColor(for: hike.difficulty), in: Capsule())
+            .foregroundStyle(difficultyTextColor(for: hike.difficulty))
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $showDifficultyPicker, arrowEdge: .bottom) {
+            VStack(spacing: 6) {
+                ForEach(difficulties, id: \.self) { d in
+                    Button {
+                        hike.difficulty = d
+                        showDifficultyPicker = false
+                    } label: {
+                        Text(d).font(.headline)
+                            .frame(width: 80)
+                            .padding(.vertical, 4)
+                            .background(difficultyColor(for: d), in: Capsule())
+                            .foregroundStyle(difficultyTextColor(for: d))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(12)
+        }
+    }
+
+    private var conditionsCard: some View {
+        card("Conditions", icon: "cloud.sun") {
+            field("Météo") { TextField("Ex. 20°C / soleil", text: $hike.weather) }
+            field("") {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 6)],
+                          alignment: .leading, spacing: 6) {
+                    ForEach(weatherChips, id: \.word) { chip in
+                        Button { addWeather(chip.word) } label: {
+                            Label(chip.word, systemImage: chip.icon)
+                                .font(.caption).lineLimit(1)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                }
+            }
+            field("Avec") { TextField("seul, avec …", text: $hike.companions) }
+            if !companionSuggestions.isEmpty {
+                field("Marmottes") {
+                    Toggle("Observées pendant la randonnée", isOn: $hike.marmots)
+                        .toggleStyle(.switch)
+                }
+                field("") {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 6)],
+                              alignment: .leading, spacing: 6) {
+                        ForEach(companionSuggestions, id: \.self) { name in
+                            Button { hike.companions = name } label: {
+                                Text(name).font(.caption).lineLimit(1)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .tint(hike.companions == name ? .accentColor : nil)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var filesCard: some View {
+        card("Photos et sources", icon: "folder") {
+            field("Dossier photos") {
+                TextField("", text: $hike.photoFolder,
+                          prompt: Text(Hike.suggestedFolder(date: hike.date, name: hike.name)))
+            }
+            field("") {
+                Text("Nom du dossier uniquement (pas un chemin). Il est créé dans MesRandos/Medias. Laisse vide pour utiliser le nom proposé.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            mediaZone
+            field("Topo / source") { TextField("Lien ou référence", text: $hike.topoSource) }
+        }
+    }
+
+    private var canAddMedia: Bool {
+        !hike.name.trimmingCharacters(in: .whitespaces).isEmpty || !hike.photoFolder.isEmpty
+    }
+
+    private var mediaZone: some View {
+        let coverName = (!hike.coverFile.isEmpty && media.contains { $0.lastPathComponent == hike.coverFile })
+            ? hike.coverFile
+            : media.first?.lastPathComponent
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Photos et vidéos").font(.subheadline.bold())
+                Text("(\(media.count))").foregroundStyle(.secondary)
+                Spacer()
+                Button("Ajouter…") { pickMedia() }
+                    .controlSize(.small)
+                    .disabled(!canAddMedia)
+            }
+            ZStack {
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(dropTargeted ? Color.accentColor.opacity(0.08) : Color.clear)
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(dropTargeted ? Color.accentColor : Color.gray.opacity(0.4),
+                                  style: StrokeStyle(lineWidth: 1.5, dash: [6]))
+                if media.isEmpty {
+                    VStack(spacing: 6) {
+                        Image(systemName: "square.and.arrow.down.on.square").font(.title2)
+                        Text(canAddMedia ? "Glisse ici tes photos et vidéos"
+                                         : "Renseigne d'abord le nom de la randonnée")
+                            .font(.caption)
+                    }
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 18)
+                } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 8)],
+                              alignment: .leading, spacing: 8) {
+                        ForEach(media, id: \.self) { url in
+                            mediaTile(url, coverName: coverName)
+                        }
+                    }
+                    .padding(8)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 70)
+            .dropDestination(for: URL.self) { urls, _ in
+                guard canAddMedia else { return false }
+                addMedia(urls)
+                return true
+            } isTargeted: { dropTargeted = $0 }
+            if let n = mediaNotice {
+                Text(n).font(.caption).foregroundStyle(.orange)
+            }
+            if !toTrash.isEmpty {
+                Text("\(toTrash.count) fichier(s) seront mis à la Corbeille à l'enregistrement.")
+                    .font(.caption).foregroundStyle(.orange)
+            }
+            Text("Étoile = photo de couverture (liste et PDF). Croix = retirer le fichier (effectif à l'enregistrement).")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func mediaTile(_ url: URL, coverName: String?) -> some View {
+        let name = url.lastPathComponent
+        let isImage = imageExtensions.contains(url.pathExtension.lowercased())
+        let isCover = isImage && coverName == name
+        return FormMediaThumb(url: url)
+            .frame(width: 84, height: 84)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .overlay(alignment: .topTrailing) {
+                Button { requestRemove(url) } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, .black.opacity(0.6))
+                }
+                .buttonStyle(.plain)
+                .padding(3)
+                .help("Retirer ce fichier")
+            }
+            .overlay(alignment: .bottomLeading) {
+                if isImage {
+                    Button {
+                        hike.coverFile = (hike.coverFile == name) ? "" : name
+                    } label: {
+                        Image(systemName: isCover ? "star.fill" : "star")
+                            .font(.caption)
+                            .foregroundStyle(isCover ? Color.yellow : Color.white)
+                            .padding(4)
+                            .background(.black.opacity(0.5), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(3)
+                    .help(isCover ? "Photo de couverture" : "Utiliser comme photo de couverture")
+                }
+            }
+            .help(name)
+    }
+
+    private var remarkCard: some View {
+        card("Remarque", icon: "text.bubble") {
+            HStack {
+                Button { addBullet() } label: {
+                    Label("Liste à puces", systemImage: "list.bullet")
+                }
+                .controlSize(.small)
+                Spacer()
+                Text("Entrée = nouvelle ligne").font(.caption).foregroundStyle(.secondary)
+            }
+            TextEditor(text: $hike.remark)
+                .font(.body)
+                .scrollContentBackground(.hidden)
+                .frame(minHeight: 120)
+                .padding(6)
+                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                .onChange(of: hike.remark) { old, new in continueBullet(old, new) }
+        }
+    }
+
+    // MARK: Briques
+
+    private func card<Content: View>(_ title: String, icon: String,
+                                     @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(title, systemImage: icon).font(.headline)
+            content()
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.gray.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func field<Content: View>(_ label: String,
+                                      @ViewBuilder content: () -> Content) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(label).foregroundStyle(.secondary)
+                .frame(width: 110, alignment: .leading)
+            content()
+        }
+    }
+
+    // MARK: Logique
+    
+    private var warnings: [String] {
+        var w: [String] = []
+        if !hike.isPlanned {
+            if hike.durationMinutes == 0 { w.append("La durée est à 0 h 00.") }
+            if hike.distanceKm == 0 { w.append("La distance est à 0 km.") }
+            if Calendar.current.startOfDay(for: hike.date) > Date() {
+                w.append("La date est dans le futur, mais la randonnée n'est pas marquée « Prévue ».")
+            }
+        }
+        return w
+    }
+
+    private func save() {
+        for url in toTrash { store.removeMedia(url) }
+        if hike.photoFolder.isEmpty {
+            hike.photoFolder = Hike.suggestedFolder(date: hike.date, name: hike.name)
+        }
+        onSave(hike)
+        dismiss()
+    }
+
+    private var companionSuggestions: [String] {
+        let all = store.hikes.map(\.companions).filter { !$0.isEmpty }
+        let counts = Dictionary(grouping: all, by: { $0 }).mapValues { $0.count }
+        return counts.sorted { $0.value > $1.value }.prefix(6).map { $0.key }
+    }
+    
+    private func refreshMedia() {
+        let hidden = Set(toTrash.map { $0.standardizedFileURL.path })
+        media = store.mediaFiles(for: hike)
+            .filter { !hidden.contains($0.standardizedFileURL.path) }
+    }
+
+    private func pickMedia() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.image, .movie]
+        if panel.runModal() == .OK { addMedia(panel.urls) }
+    }
+
+    private func addMedia(_ urls: [URL]) {
+        guard canAddMedia else { return }
+        if hike.photoFolder.isEmpty {
+            hike.photoFolder = Hike.suggestedFolder(date: hike.date, name: hike.name)
+        }
+        let fm = FileManager.default
+        var files: [URL] = []
+        for u in urls {
+            var isDir: ObjCBool = false
+            if fm.fileExists(atPath: u.path, isDirectory: &isDir), isDir.boolValue {
+                files += (try? fm.contentsOfDirectory(at: u, includingPropertiesForKeys: nil,
+                                                      options: [.skipsHiddenFiles])) ?? []
+            } else {
+                files.append(u)
+            }
+        }
+        files = files.filter {
+            let e = $0.pathExtension.lowercased()
+            return imageExtensions.contains(e) || videoExtensions.contains(e)
+        }
+
+        let dest = store.folder(for: hike)
+        var fresh: [URL] = []
+        var seen = Set<String>()
+        var skipped = 0
+        for f in files {
+            let name = f.lastPathComponent
+            let target = dest.appendingPathComponent(name)
+            if fm.fileExists(atPath: target.path) || seen.contains(name) {
+                skipped += 1
+            } else {
+                seen.insert(name)
+                fresh.append(f)
+                addedURLs.append(target)
+            }
+        }
+        store.importMedia(fresh, into: hike)
+        mediaNotice = skipped > 0
+            ? "\(skipped) fichier(s) ignoré(s) : un fichier du même nom existe déjà."
+            : nil
+        refreshMedia()
+    }
+
+    private func requestRemove(_ url: URL) {
+        let path = url.standardizedFileURL.path
+        if addedURLs.contains(where: { $0.standardizedFileURL.path == path }) {
+            removeNow(url)
+        } else {
+            toTrash.append(url)
+            if hike.coverFile == url.lastPathComponent { hike.coverFile = "" }
+            refreshMedia()
+        }
+    }
+
+    private func removeNow(_ url: URL) {
+        store.removeMedia(url)
+        let path = url.standardizedFileURL.path
+        addedURLs.removeAll { $0.standardizedFileURL.path == path }
+        if hike.coverFile == url.lastPathComponent { hike.coverFile = "" }
+        refreshMedia()
+    }
+
+    private func addWeather(_ word: String) {
+        let t = hike.weather.trimmingCharacters(in: .whitespaces)
+        if t.isEmpty {
+            hike.weather = word
+        } else if !t.localizedCaseInsensitiveContains(word) {
+            hike.weather = t + "/" + word
+        }
+    }
+
+    private func loadSuggestion() async {
+        guard let url = store.gpxURL(for: hike) else { suggestion = nil; return }
+        let result = await Task.detached(priority: .userInitiated) {
+            GPXLoader.load(from: url)
+        }.value
+        suggestion = result.error == nil ? result : nil
+    }
+
+    private func roundedKm(_ s: RouteData) -> Double { (s.totalKm * 100).rounded() / 100 }
+
+    private func applySuggestion() {
+        guard let s = suggestion, let first = s.coords.first, let last = s.coords.last else { return }
+        hike.start = coordText(first)
+        hike.end = coordText(last)
+        hike.distanceKm = roundedKm(s)
+        if !s.profile.isEmpty {
+            hike.ascent = s.ascent
+            hike.descent = s.descent
+        }
+        if let m = s.durationMinutes { hike.durationMinutes = m }
+    }
+
+    private var suggestionDiffers: Bool {
+        guard let s = suggestion, let first = s.coords.first, let last = s.coords.last else { return false }
+        if abs(hike.distanceKm - roundedKm(s)) > 0.005 { return true }
+        if hike.start != coordText(first) || hike.end != coordText(last) { return true }
+        if !s.profile.isEmpty,
+           abs(hike.ascent - s.ascent) > 0.05 || abs(hike.descent - s.descent) > 0.05 { return true }
+        if let m = s.durationMinutes, m != hike.durationMinutes { return true }
+        return false
+    }
+
+    private func suggestionSummary(_ s: RouteData) -> String {
+        var parts = ["\(roundedKm(s).formatted(.number.precision(.fractionLength(0...2)).locale(appLocale))) km"]
+        if !s.profile.isEmpty {
+            let up = s.ascent.formatted(.number.precision(.fractionLength(0...1)).locale(appLocale))
+            let down = s.descent.formatted(.number.precision(.fractionLength(0...1)).locale(appLocale))
+            parts.append("+\(up) m / −\(down) m")
+        }
+        if let m = s.durationMinutes { parts.append(durationString(m)) }
+        parts.append("départ et arrivée")
+        return parts.joined(separator: " · ")
+    }
+
+    private func pickGPX() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        if let gpx = UTType(filenameExtension: "gpx") {
+            panel.allowedContentTypes = [gpx]
+        }
+        if panel.runModal() == .OK, let url = panel.url {
+            hike.gpxFile = store.importGPX(url)
+        }
+    }
+
+    private func addBullet() {
+        if hike.remark.isEmpty || hike.remark.hasSuffix("\n") {
+            hike.remark += "• "
+        } else {
+            hike.remark += "\n• "
+        }
+    }
+
+    private func continueBullet(_ old: String, _ new: String) {
+        guard new.count > old.count else { return }
+        if new.hasSuffix("\n") {
+            let body = new.dropLast()
+            let lastLine = body.split(separator: "\n", omittingEmptySubsequences: false).last.map(String.init) ?? ""
+            if lastLine == "• " {
+                hike.remark = String(body.dropLast(2))
+            } else if lastLine.hasPrefix("• ") {
+                hike.remark = new + "• "
+            }
+        } else if new.hasSuffix("- ") {
+            let lastLine = new.split(separator: "\n", omittingEmptySubsequences: false).last.map(String.init) ?? ""
+            if lastLine == "- " { hike.remark = String(new.dropLast(2)) + "• " }
+        }
+    }
+}
+
+// MARK: - Vues annexes
+
+struct FormMediaThumb: View {
+    let url: URL
+    @State private var image: NSImage?
+
+    var body: some View {
+        ZStack {
+            Color.gray.opacity(0.15)
+            if let image {
+                Image(nsImage: image).resizable().scaledToFill()
+            } else if videoExtensions.contains(url.pathExtension.lowercased()) {
+                Image(systemName: "film").font(.title2).foregroundStyle(.secondary)
+            } else {
+                ProgressView().controlSize(.small)
+            }
+        }
+        .frame(width: 84, height: 84)
+        .clipped()
+        .task(id: url) {
+            let u = url
+            let cg = await Task.detached(priority: .utility) { Self.makeThumb(u) }.value
+            if let cg { image = NSImage(cgImage: cg, size: .zero) }
+        }
+    }
+
+    nonisolated private static func makeThumb(_ url: URL) -> CGImage? {
+        guard imageExtensions.contains(url.pathExtension.lowercased()),
+              let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        let opts: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 200
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary)
+    }
+}
+
+struct DecimalField: View {
+    @Binding var value: Double
+    var maxDecimals = 2
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        TextField("0", text: $text)
+            .focused($focused)
+            .onAppear { text = format(value) }
+            .onChange(of: text) { _, new in
+                if let v = parse(new), v != value { value = v }
+            }
+            .onChange(of: value) { _, new in
+                if !focused { text = format(new) }
+            }
+            .onChange(of: focused) { _, isFocused in
+                if !isFocused {
+                    if let v = parse(text) { value = rounded(v) }
+                    text = format(value)
+                }
+            }
+    }
+
+    private func parse(_ s: String) -> Double? {
+        let cleaned = s.replacingOccurrences(of: ",", with: ".")
+            .filter { "0123456789.-".contains($0) }
+        if cleaned.isEmpty { return 0 }
+        guard cleaned.filter({ $0 == "." }).count <= 1 else { return nil }
+        return Double(cleaned)
+    }
+
+    private func rounded(_ v: Double) -> Double {
+        let factor = pow(10, Double(maxDecimals))
+        return (v * factor).rounded() / factor
+    }
+
+    private func format(_ v: Double) -> String {
+        v.formatted(.number.grouping(.never)
+            .precision(.fractionLength(0...maxDecimals)).locale(appLocale))
+    }
+}
+
+struct EditTile<Content: View>: View {
+    let icon: String
+    let label: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.title3)
+                .foregroundStyle(.tint)
+                .frame(width: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).font(.caption).foregroundStyle(.secondary)
+                content
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+struct DateField: View {
+    @Binding var date: Date
+    @State private var show = false
+
+    var body: some View {
+        Button { show = true } label: {
+            HStack {
+                Text(date.longText)
+                Spacer()
+                Image(systemName: "calendar").foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.gray.opacity(0.3)))
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $show) {
+            DatePicker("", selection: $date, displayedComponents: .date)
+                .datePickerStyle(.graphical)
+                .labelsHidden()
+                .environment(\.locale, appLocale)
+                .padding()
+        }
+    }
+}

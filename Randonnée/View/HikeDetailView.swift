@@ -1,0 +1,440 @@
+import SwiftUI
+import QuickLookThumbnailing
+import AVKit
+import MapKit
+
+struct HikeDetailView: View {
+    @EnvironmentObject var store: HikeStore
+    let hike: Hike
+    var onEdit: () -> Void
+
+    @State private var files: [URL] = []
+    @State private var viewerIndex: Int?
+    @State private var route: [CLLocationCoordinate2D] = []
+    @State private var profile: [ProfilePoint] = []
+    @State private var kmMarks: [KmMark] = []
+    @State private var hoverPoint: ProfilePoint?
+    @State private var routeStatus = ""
+    @State private var recenter = 0
+    @State private var autoCover: String?
+    
+    @AppStorage("mapStyle") private var mapStyle: RouteMapStyle = .swisstopo
+    @AppStorage("thumbSize") private var thumbSize: Double = 130
+    @AppStorage("mediaSort") private var mediaSort: MediaSort = .date
+    @AppStorage("showKm") private var showKm = true
+
+    private var columns: [GridItem] {
+        [GridItem(.adaptive(minimum: thumbSize, maximum: thumbSize + 30), spacing: 8)]
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                header
+
+                HStack(alignment: .top, spacing: 24) {
+                    infoGrid
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(spacing: 16) {
+                        mapView
+                            .frame(width: 340, height: 280)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                        remarkBox
+                    }
+                    .frame(width: 340)
+                }
+
+                profileSection
+
+                Divider()
+
+                mediaSection
+            }
+            .padding()
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            store.importMedia(urls, into: hike); reload(); return true
+        }
+        .onAppear(perform: reload)
+        .onChange(of: mediaSort) { reload() }
+        .onChange(of: hike) { reload() }
+        .task(id: hike.gpxFile) { await loadRoute() }
+        .sheet(isPresented: Binding(get: { viewerIndex != nil }, set: { if !$0 { viewerIndex = nil } }),
+               onDismiss: reload) {
+            MediaViewer(files: files, index: $viewerIndex)
+        }
+    }
+
+    // MARK: En-tête
+
+    private var header: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(hike.name).font(.largeTitle.bold())
+                HStack(spacing: 8) {
+                    if hike.isPlanned {
+                        Label("Prévue", systemImage: "calendar.badge.clock")
+                            .font(.caption.bold())
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Color.blue.opacity(0.15), in: Capsule())
+                            .foregroundStyle(.blue)
+                    }
+                    Text("\(hike.date.longText) · \(hike.canton)")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            if hike.isPlanned {
+                Button {
+                    var h = hike
+                    h.isPlanned = false
+                    store.update(h)
+                } label: {
+                    Label("Marquer comme faite", systemImage: "checkmark.circle")
+                }
+            }
+        }
+    }
+
+    // MARK: Profil d'altitude
+
+    @ViewBuilder
+    private var profileSection: some View {
+        if profile.count > 1 {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Label("Profil d'altitude", systemImage: "chart.xyaxis.line")
+                        .font(.title3.bold())
+                    Spacer()
+                    Text("Point haut \(metersText(profile.map(\.ele).max() ?? 0))  ·  Point bas \(metersText(profile.map(\.ele).min() ?? 0))")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                ElevationProfileView(points: profile, hover: $hoverPoint)
+                    .frame(height: 170)
+            }
+            .padding(14)
+            .background(Color.gray.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+        }
+    }
+
+    // MARK: Médias
+
+    private var mediaSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Photos et vidéos (\(files.count))").font(.title3.bold())
+                Spacer()
+                Button("Ajouter…", action: addMedia)
+                Button("Ouvrir le dossier") {
+                    let url = store.folder(for: hike)
+                    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+                    NSWorkspace.shared.open(url)
+                }
+                Button { reload() } label: { Image(systemName: "arrow.clockwise") }
+            }
+
+            if !files.isEmpty {
+                HStack(spacing: 10) {
+                    Text("Trier par").font(.caption)
+                    Picker("Tri", selection: $mediaSort) {
+                        ForEach(MediaSort.allCases) { Text($0.shortLabel).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .help("Nom du fichier ou date de prise de vue")
+                    Spacer()
+                    Image(systemName: "photo").imageScale(.small)
+                    Slider(value: $thumbSize, in: 90...240).frame(width: 140)
+                    Image(systemName: "photo").imageScale(.large)
+                }
+                .foregroundStyle(.secondary)
+            }
+
+            if files.isEmpty {
+                Text("Aucun média. Ajoute des fichiers ou glisse-les ici.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 120)
+                    .background(RoundedRectangle(cornerRadius: 8).strokeBorder(style: StrokeStyle(dash: [5])))
+            } else {
+                LazyVGrid(columns: columns, spacing: 8) {
+                    ForEach(Array(files.enumerated()), id: \.element) { i, url in
+                        mediaCell(i, url)
+                    }
+                }
+            }
+        }
+    }
+
+    private func isCover(_ url: URL) -> Bool {
+        let name = url.lastPathComponent
+        if !hike.coverFile.isEmpty, files.contains(where: { $0.lastPathComponent == hike.coverFile }) {
+            return name == hike.coverFile
+        }
+        return name == autoCover
+    }
+
+    private func mediaCell(_ i: Int, _ url: URL) -> some View {
+        let name = url.lastPathComponent
+        let isImage = imageExtensions.contains(url.pathExtension.lowercased())
+        return ThumbnailView(url: url, size: thumbSize)
+            .overlay(alignment: .topTrailing) {
+                if isImage && isCover(url) {
+                    Image(systemName: "star.circle.fill")
+                        .foregroundStyle(.yellow)
+                        .padding(5)
+                        .shadow(radius: 2)
+                        .help("Photo de couverture")
+                }
+            }
+            .onTapGesture { viewerIndex = i }
+            .contextMenu {
+                if isImage {
+                    Button(hike.coverFile == name ? "Revenir à la couverture automatique"
+                                                  : "Définir comme photo de couverture") {
+                        var h = hike
+                        h.coverFile = (hike.coverFile == name) ? "" : name
+                        store.update(h)
+                    }
+                    Divider()
+                }
+                Button("Mettre à la corbeille", role: .destructive) {
+                    try? FileManager.default.trashItem(at: url, resultingItemURL: nil)
+                    if hike.coverFile == name {
+                        var h = hike
+                        h.coverFile = ""
+                        store.update(h)
+                    }
+                    reload()
+                }
+            }
+    }
+
+    private func reload() {
+        files = store.mediaFiles(for: hike, sort: mediaSort)
+        autoCover = store.mediaFiles(for: hike).first?.lastPathComponent
+    }
+
+    private func addMedia() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        if panel.runModal() == .OK {
+            store.importMedia(panel.urls, into: hike); reload()
+        }
+    }
+
+    // MARK: Remarque
+
+    @ViewBuilder
+    private var remarkBox: some View {
+        if !hike.remark.isEmpty {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "text.bubble").foregroundStyle(.orange)
+                Text(hike.remark).textSelection(.enabled)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+        }
+    }
+
+    // MARK: Carte
+
+    @ViewBuilder
+    private var mapView: some View {
+        if route.count > 1 {
+            RouteMapView(coordinates: route, kmMarks: showKm ? kmMarks : [], style: mapStyle,
+                         recenter: recenter, highlight: hoverPoint?.coord)
+                .overlay(alignment: .topLeading) {
+                    Picker("", selection: $mapStyle) {
+                        ForEach(RouteMapStyle.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .padding(4)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
+                    .padding(8)
+                }
+                .overlay(alignment: .topTrailing) {
+                    VStack(spacing: 8) {
+                        mapButton("scope", help: "Recentrer sur l'itinéraire") { recenter += 1 }
+                        mapButton(showKm ? "ruler.fill" : "ruler", help: "Afficher ou masquer les repères kilométriques") {
+                            showKm.toggle()
+                        }
+                        mapButton("mappin.and.ellipse", help: "Afficher le départ dans Plans") {
+                            openStartInMaps(directions: false)
+                        }
+                        mapButton("figure.walk", help: "Itinéraire à pied jusqu'au départ (Plans)") {
+                            openStartInMaps(directions: true)
+                        }
+                    }
+                    .padding(8)
+                    .padding(.top, 36)
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if mapStyle != .plan {
+                        Text("© swisstopo")
+                            .font(.system(size: 9))
+                            .padding(.horizontal, 5).padding(.vertical, 2)
+                            .background(.regularMaterial, in: Capsule())
+                            .padding(6)
+                    }
+                }
+        } else {
+            ZStack {
+                Color.gray.opacity(0.15)
+                Text(routeStatus.isEmpty ? "Chargement…" : routeStatus)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding()
+            }
+        }
+    }
+
+    private func mapButton(_ icon: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .semibold))
+                .frame(width: 32, height: 32)
+                .background(.regularMaterial, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+
+    private func openStartInMaps(directions: Bool) {
+        guard let c = route.first else { return }
+        let item = MKMapItem(location: CLLocation(latitude: c.latitude, longitude: c.longitude),
+                             address: nil)
+        item.name = "\(hike.name) — départ"
+        if directions {
+            item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
+        } else {
+            item.openInMaps()
+        }
+    }
+
+    private func loadRoute() async {
+        route = []; profile = []; kmMarks = []; hoverPoint = nil
+        guard !hike.gpxFile.isEmpty else { routeStatus = "Aucun fichier GPX"; return }
+        guard let url = store.gpxURL(for: hike) else {
+            routeStatus = "Introuvable : \(hike.gpxFile)"; return
+        }
+        let result = await Task.detached(priority: .userInitiated) {
+            GPXLoader.load(from: url)
+        }.value
+        route = result.coords
+        profile = result.profile
+        kmMarks = result.kmMarks
+        routeStatus = result.error ?? ""
+    }
+
+    // MARK: Infos
+
+    private var infoGrid: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 8) {
+                Text(hike.difficulty)
+                    .font(.headline)
+                    .padding(.horizontal, 12).padding(.vertical, 4)
+                    .background(difficultyColor(for: hike.difficulty), in: Capsule())
+                    .foregroundStyle(difficultyTextColor(for: hike.difficulty))
+                Text("Échelle CAS").font(.caption).foregroundStyle(.secondary)
+            }
+
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                StatTile(icon: "point.topleft.down.to.point.bottomright.curvepath",
+                         label: "Distance", value: hike.distanceText)
+                StatTile(icon: "clock", label: "Durée", value: hike.durationText)
+                StatTile(icon: "arrow.up.right", label: "Dénivelé +", value: hike.ascentText)
+                StatTile(icon: "arrow.down.right", label: "Dénivelé −", value: hike.descentText)
+            }
+
+            VStack(alignment: .leading, spacing: 10) {
+                detail(hike.weatherIcon, "Météo", hike.weather)
+                detail("person.2", "Avec", hike.companions)
+                if !hike.isPlanned {
+                    detail("pawprint.fill", "Marmottes", hike.marmots ? "Observées" : "Non vues")
+                }
+                if hike.start == hike.end {
+                    detail("mappin.and.ellipse", "Départ et arrivée", hike.start)
+                } else {
+                    detail("figure.walk.departure", "Départ", hike.start)
+                    detail("figure.walk.arrival", "Arrivée", hike.end)
+                }
+                detail("doc.text", "GPX", hike.gpxFile)
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: "link").frame(width: 18).foregroundStyle(.secondary)
+                    Text("Topo").foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
+                    if let url = URL(string: hike.topoSource), url.scheme?.hasPrefix("http") == true {
+                        Link(hike.topoSource, destination: url).lineLimit(1).truncationMode(.middle)
+                    } else {
+                        Text(hike.topoSource.isEmpty ? "—" : hike.topoSource)
+                    }
+                }
+            }
+        }
+    }
+
+    private func detail(_ icon: String, _ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: icon).frame(width: 18).foregroundStyle(.secondary)
+            Text(label).foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
+            Text(value.isEmpty ? "—" : value).textSelection(.enabled)
+        }
+    }
+}
+
+struct StatTile: View {
+    let icon: String
+    let label: String
+    let value: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.title3)
+                .foregroundStyle(.tint)
+                .frame(width: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).font(.caption).foregroundStyle(.secondary)
+                Text(value).font(.title3.bold())
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .background(Color.gray.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+struct ThumbnailView: View {
+    let url: URL
+    var size: CGFloat = 130
+    @State private var image: NSImage?
+
+    var body: some View {
+        ZStack {
+            Color.gray.opacity(0.15)
+            if let image { Image(nsImage: image).resizable().scaledToFill() }
+            if videoExtensions.contains(url.pathExtension.lowercased()) {
+                Image(systemName: "play.circle.fill")
+                    .font(.system(size: max(16, size * 0.3)))
+                    .foregroundStyle(.white).shadow(radius: 3)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .contentShape(Rectangle())
+        .task(id: url) {
+            let req = QLThumbnailGenerator.Request(
+                fileAt: url, size: CGSize(width: 480, height: 480),
+                scale: NSScreen.main?.backingScaleFactor ?? 2,
+                representationTypes: .thumbnail)
+            if let rep = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: req) {
+                image = rep.nsImage
+            }
+        }
+    }
+}

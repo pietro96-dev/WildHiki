@@ -1,0 +1,555 @@
+import Foundation
+import Combine
+import AppKit
+import ImageIO
+import CoreLocation
+
+enum MediaSort: String, CaseIterable, Identifiable {
+    case name, date
+    var id: String { rawValue }
+    var label: String { self == .name ? "Nom" : "Date de prise de vue" }
+    var shortLabel: String { self == .name ? "Nom" : "Date" }
+}
+
+struct RecoveryIssue {
+    let snapshotDate: String?
+    let snapshotCount: Int
+}
+
+nonisolated struct GPXInfo {
+    let file: String
+    let route: RouteData
+    let date: Date
+}
+
+struct SnapshotInfo: Identifiable {
+    let url: URL
+    let label: String
+    let count: Int
+    var id: URL { url }
+}
+
+struct ZipRestorePlan {
+    let tempDir: URL
+    let contentRoot: URL
+    let hikes: [Hike]
+    let mediaFolders: Int
+    let gpxFiles: Int
+}
+
+struct RestoreError: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+
+@MainActor
+final class HikeStore: ObservableObject {
+    @Published var hikes: [Hike] = [] { didSet { save() } }
+    
+    @Published var recovery: RecoveryIssue?
+    @Published private(set) var savingBlocked = false
+    @Published private(set) var snapshots: [SnapshotInfo] = []
+
+    let root: URL = FileManager.default
+        .urls(for: .documentDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("MesRandos")
+    var mediaRoot: URL { root.appendingPathComponent("Medias") }
+    var gpxRoot: URL { root.appendingPathComponent("GPX") }
+    var snapshotRoot: URL { root.appendingPathComponent("Sauvegardes") }
+    private var dataURL: URL { root.appendingPathComponent("randos.json") }
+
+    init() {
+        let fm = FileManager.default
+        for dir in [mediaRoot, gpxRoot, snapshotRoot] {
+            try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        if load() { dailySnapshot() }
+        refreshSnapshots()
+    }
+
+    // MARK: Données
+
+    @discardableResult
+    private func load() -> Bool {
+        guard FileManager.default.fileExists(atPath: dataURL.path) else { return true }
+        guard let data = try? Data(contentsOf: dataURL), let h = Self.decode(data) else {
+            savingBlocked = true
+            showRecoveryAlert()
+            return false
+        }
+        hikes = h
+        return true
+    }
+
+    private static func decode(_ data: Data) -> [Hike]? {
+        let dec = JSONDecoder()
+        dec.dateDecodingStrategy = .iso8601
+        return try? dec.decode([Hike].self, from: data)
+    }
+
+    private func save() {
+        guard !savingBlocked else { return }
+        let enc = JSONEncoder()
+        enc.dateEncodingStrategy = .iso8601
+        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        if let data = try? enc.encode(hikes) { try? data.write(to: dataURL, options: .atomic) }
+    }
+
+    private func dailySnapshot() {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: dataURL.path) else { return }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        let target = snapshotRoot.appendingPathComponent("randos-\(f.string(from: Date())).json")
+        if !fm.fileExists(atPath: target.path) { try? fm.copyItem(at: dataURL, to: target) }
+
+        for old in snapshotFiles().filter({ !$0.manual }).dropFirst(14) {
+            try? fm.removeItem(at: old.url)
+        }
+    }
+    
+    // MARK: Récupération
+
+    func refreshSnapshots() {
+        snapshots = snapshotFiles().compactMap { f in
+            guard let data = try? Data(contentsOf: f.url), let h = Self.decode(data) else { return nil }
+            return SnapshotInfo(url: f.url,
+                                label: Self.snapshotLabel(date: f.date, manual: f.manual),
+                                count: h.count)
+        }
+    }
+
+    func snapshotNow() -> String {
+        guard !savingBlocked else {
+            return "Sauvegarde impossible : les données ne sont pas chargées."
+        }
+        save()
+        let fm = FileManager.default
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd-HHmmss"
+        let target = snapshotRoot.appendingPathComponent("randos-\(f.string(from: Date())).json")
+        try? fm.removeItem(at: target)
+        do {
+            try fm.copyItem(at: dataURL, to: target)
+        } catch {
+            return "Échec de la sauvegarde : \(error.localizedDescription)"
+        }
+        refreshSnapshots()
+
+        let done = hikes.filter { !$0.isPlanned }.count
+        let planned = hikes.count - done
+        let time = Date().formatted(.dateTime.hour().minute().locale(appLocale))
+        return """
+        Sauvegarde créée à \(time).
+
+        Contenu : la liste de tes \(hikes.count) randonnées (\(done) faites, \(planned) prévues) avec toutes leurs informations : cotation, distance, dénivelés, durée, météo, accompagnants, remarques, ainsi que les noms des fichiers GPX et des dossiers photos.
+
+        Non inclus : les photos, les vidéos et les fichiers GPX eux-mêmes. Ils restent dans leurs dossiers et ne sont pas copiés ici. Pour tout sauvegarder, utilise « Exporter une sauvegarde complète (zip) ».
+        """
+    }
+
+    func restoreSnapshot(_ s: SnapshotInfo) -> String {
+        guard let data = try? Data(contentsOf: s.url), let h = Self.decode(data) else {
+            return "Cette sauvegarde est illisible."
+        }
+        let fm = FileManager.default
+        if fm.fileExists(atPath: dataURL.path) {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "en_US_POSIX")
+            f.dateFormat = "yyyy-MM-dd-HHmmss"
+            let copy = root.appendingPathComponent("randos.avant-restauration-\(f.string(from: Date())).json")
+            try? fm.copyItem(at: dataURL, to: copy)
+        }
+        savingBlocked = false
+        hikes = h
+        refreshSnapshots()
+        return "Sauvegarde du \(s.label) restaurée : \(h.count) randonnée(s). L'état d'avant est gardé dans randos.avant-restauration-….json."
+    }
+    
+    private func snapshotFiles() -> [(url: URL, date: Date, manual: Bool)] {
+        let day = DateFormatter()
+        day.locale = Locale(identifier: "en_US_POSIX")
+        day.dateFormat = "yyyy-MM-dd"
+        let full = DateFormatter()
+        full.locale = Locale(identifier: "en_US_POSIX")
+        full.dateFormat = "yyyy-MM-dd-HHmmss"
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: snapshotRoot, includingPropertiesForKeys: nil)) ?? []
+        return files.compactMap { url -> (url: URL, date: Date, manual: Bool)? in
+            guard url.pathExtension == "json" else { return nil }
+            let raw = url.deletingPathExtension().lastPathComponent
+            guard raw.hasPrefix("randos-") else { return nil }
+            let stamp = String(raw.dropFirst(7))
+            if let d = full.date(from: stamp) { return (url, d, true) }
+            if let d = day.date(from: stamp) { return (url, d, false) }
+            return nil
+        }
+        .sorted { $0.date > $1.date }
+    }
+
+    private static func snapshotLabel(date: Date, manual: Bool) -> String {
+        if manual {
+            return date.formatted(.dateTime.day().month(.abbreviated).year().hour().minute()
+                .locale(appLocale))
+        }
+        return "\(date.shortText) (auto)"
+    }
+    
+    nonisolated private static func unzip(_ zip: URL, to dest: URL) throws {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        p.arguments = ["-x", "-k", zip.path, dest.path]
+        let err = Pipe()
+        p.standardError = err
+        try p.run()
+        p.waitUntilExit()
+        guard p.terminationStatus == 0 else {
+            let msg = String(data: err.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+            throw RestoreError(message: msg.isEmpty ? "Décompression impossible." : msg)
+        }
+    }
+
+    private static func findContentRoot(in dir: URL) -> URL? {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: dir.appendingPathComponent("randos.json").path) { return dir }
+        let subs = (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil,
+                                                options: [.skipsHiddenFiles])) ?? []
+        return subs.first {
+            $0.lastPathComponent != "__MACOSX"
+                && fm.fileExists(atPath: $0.appendingPathComponent("randos.json").path)
+        }
+    }
+
+    func prepareZipRestore(_ zip: URL) async throws -> ZipRestorePlan {
+        let fm = FileManager.default
+        let tmp = fm.temporaryDirectory
+            .appendingPathComponent("MesRandos-restore-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                try Self.unzip(zip, to: tmp)
+            }.value
+
+            guard let content = Self.findContentRoot(in: tmp) else {
+                throw RestoreError(message: "Ce zip ne contient pas de fichier randos.json : ce n'est pas une sauvegarde complète de MesRandos.")
+            }
+            guard let data = try? Data(contentsOf: content.appendingPathComponent("randos.json")),
+                  let h = Self.decode(data) else {
+                throw RestoreError(message: "Le fichier randos.json contenu dans le zip est illisible.")
+            }
+            let media = (try? fm.contentsOfDirectory(
+                at: content.appendingPathComponent("Medias"), includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles])) ?? []
+            let gpx = (try? fm.contentsOfDirectory(
+                at: content.appendingPathComponent("GPX"), includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles])) ?? []
+            return ZipRestorePlan(
+                tempDir: tmp, contentRoot: content, hikes: h,
+                mediaFolders: media.count,
+                gpxFiles: gpx.filter { $0.pathExtension.lowercased() == "gpx" }.count)
+        } catch {
+            try? fm.removeItem(at: tmp)
+            throw error
+        }
+    }
+
+    func discardZipRestore(_ plan: ZipRestorePlan) {
+        try? FileManager.default.removeItem(at: plan.tempDir)
+    }
+
+    func applyZipRestore(_ plan: ZipRestorePlan) -> String {
+        let fm = FileManager.default
+        defer { try? fm.removeItem(at: plan.tempDir) }
+
+        if fm.fileExists(atPath: dataURL.path) {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "en_US_POSIX")
+            f.dateFormat = "yyyy-MM-dd-HHmmss"
+            let copy = root.appendingPathComponent("randos.avant-restauration-\(f.string(from: Date())).json")
+            try? fm.copyItem(at: dataURL, to: copy)
+        }
+
+        let addedMedia = mergeFolder(plan.contentRoot.appendingPathComponent("Medias"), into: mediaRoot)
+        let addedGPX = mergeFolder(plan.contentRoot.appendingPathComponent("GPX"), into: gpxRoot)
+
+        savingBlocked = false
+        hikes = plan.hikes
+        refreshSnapshots()
+
+        return """
+        Restauration terminée : \(plan.hikes.count) randonnée(s) rechargée(s).
+
+        Fichiers ajoutés depuis le zip : \(addedMedia) photo(s)/vidéo(s) et \(addedGPX) GPX manquants. Les fichiers déjà présents n'ont pas été touchés.
+
+        L'ancienne liste est gardée dans randos.avant-restauration-….json (dossier MesRandos).
+        """
+    }
+
+    private func mergeFolder(_ src: URL, into dst: URL) -> Int {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: src.path) else { return 0 }
+        try? fm.createDirectory(at: dst, withIntermediateDirectories: true)
+        var added = 0
+        let items = (try? fm.contentsOfDirectory(at: src, includingPropertiesForKeys: [.isDirectoryKey],
+                                                 options: [.skipsHiddenFiles])) ?? []
+        for item in items {
+            let target = dst.appendingPathComponent(item.lastPathComponent)
+            let isDir = (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+            if isDir {
+                added += mergeFolder(item, into: target)
+            } else if !fm.fileExists(atPath: target.path) {
+                if (try? fm.copyItem(at: item, to: target)) != nil { added += 1 }
+            }
+        }
+        return added
+    }
+    
+    func showRecoveryAlert() {
+        let snap = latestValidSnapshot()
+        recovery = RecoveryIssue(snapshotDate: snap?.date, snapshotCount: snap?.hikes.count ?? 0)
+    }
+
+    private func latestValidSnapshot() -> (date: String, hikes: [Hike])? {
+        for f in snapshotFiles() {
+            guard let data = try? Data(contentsOf: f.url),
+                  let h = Self.decode(data), !h.isEmpty else { continue }
+            return (Self.snapshotLabel(date: f.date, manual: f.manual), h)
+        }
+        return nil
+    }
+
+    private func keepCorruptedCopy() {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: dataURL.path) else { return }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd-HHmmss"
+        let copy = root.appendingPathComponent("randos.corrompu-\(f.string(from: Date())).json")
+        try? fm.copyItem(at: dataURL, to: copy)
+    }
+
+    func restoreLatestSnapshot() -> String {
+        guard let snap = latestValidSnapshot() else { return "Aucune sauvegarde valide trouvée." }
+        keepCorruptedCopy()
+        savingBlocked = false
+        hikes = snap.hikes
+        return "Sauvegarde du \(snap.date) restaurée : \(snap.hikes.count) randonnée(s). Le fichier abîmé a été gardé (randos.corrompu-….json)."
+    }
+
+    func reconstructFromFiles() async -> String {
+        keepCorruptedCopy()
+        let gpxDir = gpxRoot
+        var remaining = await Task.detached(priority: .userInitiated) {
+            Self.scanGPX(in: gpxDir)
+        }.value
+
+        let fm = FileManager.default
+        let cal = Calendar.current
+        let folders = ((try? fm.contentsOfDirectory(
+            at: mediaRoot, includingPropertiesForKeys: [.isDirectoryKey, .creationDateKey],
+            options: [.skipsHiddenFiles])) ?? [])
+            .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+
+        var rebuilt: [Hike] = []
+        for folder in folders {
+            let name = folder.lastPathComponent
+            var h = Hike()
+            if let p = Self.parseFolderName(name) {
+                h.date = p.date
+                h.name = p.title
+            } else {
+                h.date = (try? folder.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? Date()
+                h.name = name
+            }
+            h.photoFolder = name
+            if let i = remaining.firstIndex(where: { cal.isDate($0.date, inSameDayAs: h.date) }) {
+                Self.apply(remaining.remove(at: i), to: &h)
+            }
+            rebuilt.append(h)
+        }
+        for info in remaining {
+            var h = Hike()
+            h.date = info.date
+            h.name = URL(fileURLWithPath: info.file).deletingPathExtension().lastPathComponent
+            h.isPlanned = info.date > Date()
+            Self.apply(info, to: &h)
+            rebuilt.append(h)
+        }
+
+        guard !rebuilt.isEmpty else {
+            return "Rien à reconstituer : aucun dossier dans Medias et aucun GPX dans GPX."
+        }
+        savingBlocked = false
+        hikes = rebuilt
+        return "\(rebuilt.count) randonnée(s) reconstituée(s) à partir des dossiers et des GPX. Météo, canton, cotation, accompagnants et remarques sont à refaire (cotation mise à T2 par défaut)."
+    }
+
+    nonisolated private static func scanGPX(in dir: URL) -> [GPXInfo] {
+        let fm = FileManager.default
+        let files = ((try? fm.contentsOfDirectory(
+            at: dir, includingPropertiesForKeys: [.creationDateKey, .contentModificationDateKey],
+            options: [.skipsHiddenFiles])) ?? [])
+            .filter { $0.pathExtension.lowercased() == "gpx" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        return files.map { url in
+            let route = GPXLoader.load(from: url)
+            let v = try? url.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
+            let date = route.startDate ?? v?.creationDate ?? v?.contentModificationDate ?? Date()
+            return GPXInfo(file: url.lastPathComponent, route: route, date: date)
+        }
+    }
+
+    private static func parseFolderName(_ name: String) -> (date: Date, title: String)? {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        guard name.count >= 10, let d = f.date(from: String(name.prefix(10))) else { return nil }
+        var rest = String(name.dropFirst(10)).trimmingCharacters(in: .whitespaces)
+        if rest.hasPrefix("-") {
+            rest = String(rest.dropFirst()).trimmingCharacters(in: .whitespaces)
+        }
+        return (d, rest.isEmpty ? name : rest)
+    }
+
+    private static func apply(_ info: GPXInfo, to h: inout Hike) {
+        h.gpxFile = info.file
+        let r = info.route
+        guard r.error == nil, let first = r.coords.first, let last = r.coords.last else { return }
+        h.distanceKm = (r.totalKm * 100).rounded() / 100
+        h.ascent = r.ascent
+        h.descent = r.descent
+        h.durationMinutes = r.durationMinutes ?? 0
+        h.start = coordText(first)
+        let gap = CLLocation(latitude: first.latitude, longitude: first.longitude)
+            .distance(from: CLLocation(latitude: last.latitude, longitude: last.longitude))
+        h.end = gap < 100 ? h.start : coordText(last)
+    }
+
+    func update(_ hike: Hike) {
+        if let i = hikes.firstIndex(where: { $0.id == hike.id }) { hikes[i] = hike }
+    }
+
+    func delete(_ hike: Hike, trashFiles: Bool) {
+        if trashFiles {
+            let folder = folder(for: hike)
+            if FileManager.default.fileExists(atPath: folder.path) {
+                try? FileManager.default.trashItem(at: folder, resultingItemURL: nil)
+            }
+            let gpxShared = hikes.contains { $0.id != hike.id && $0.gpxFile == hike.gpxFile }
+            if let gpx = gpxURL(for: hike), !gpxShared {
+                try? FileManager.default.trashItem(at: gpx, resultingItemURL: nil)
+            }
+        }
+        hikes.removeAll { $0.id == hike.id }
+    }
+
+    // MARK: Médias
+
+    func folder(for hike: Hike) -> URL {
+        let name = hike.photoFolder.isEmpty
+            ? Hike.suggestedFolder(date: hike.date, name: hike.name) : hike.photoFolder
+        return mediaRoot.appendingPathComponent(name, isDirectory: true)
+    }
+
+    func mediaFiles(for hike: Hike, sort: MediaSort = .name) -> [URL] {
+        let all = (try? FileManager.default.contentsOfDirectory(
+            at: folder(for: hike), includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles])) ?? []
+        let urls = all.filter {
+            let e = $0.pathExtension.lowercased()
+            return imageExtensions.contains(e) || videoExtensions.contains(e)
+        }
+        func byName(_ a: URL, _ b: URL) -> Bool {
+            a.lastPathComponent.localizedStandardCompare(b.lastPathComponent) == .orderedAscending
+        }
+        switch sort {
+        case .name:
+            return urls.sorted(by: byName)
+        case .date:
+            let dated = urls.map { ($0, Self.captureDate(of: $0)) }
+            let known = dated.filter { $0.1 != .distantPast }
+                .sorted { $0.1 != $1.1 ? $0.1 < $1.1 : byName($0.0, $1.0) }
+                .map { $0.0 }
+            let unknown = dated.filter { $0.1 == .distantPast }
+                .map { $0.0 }
+                .sorted(by: byName)
+            return known + unknown
+        }
+    }
+
+    func coverURL(for hike: Hike) -> URL? {
+        if !hike.coverFile.isEmpty {
+            let url = folder(for: hike).appendingPathComponent(hike.coverFile)
+            if FileManager.default.fileExists(atPath: url.path) { return url }
+        }
+        return mediaFiles(for: hike).first
+    }
+
+    func importMedia(_ urls: [URL], into hike: Hike) {
+        let dest = folder(for: hike)
+        try? FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
+        for url in urls {
+            let target = dest.appendingPathComponent(url.lastPathComponent)
+            if !FileManager.default.fileExists(atPath: target.path) {
+                try? FileManager.default.copyItem(at: url, to: target)
+            }
+        }
+    }
+    
+    func removeMedia(_ url: URL) {
+        try? FileManager.default.trashItem(at: url, resultingItemURL: nil)
+    }
+
+    static func captureDate(of url: URL) -> Date {
+        if imageExtensions.contains(url.pathExtension.lowercased()),
+           let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+           let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+           let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any],
+           let s = exif[kCGImagePropertyExifDateTimeOriginal] as? String {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "en_US_POSIX")
+            f.dateFormat = "yyyy:MM:dd HH:mm:ss"
+            if let d = f.date(from: s) { return d }
+        }
+        let v = try? url.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
+        return v?.creationDate ?? v?.contentModificationDate ?? .distantPast
+    }
+
+    // MARK: GPX
+
+    func gpxURL(for hike: Hike) -> URL? {
+        guard !hike.gpxFile.isEmpty else { return nil }
+        let url = gpxRoot.appendingPathComponent(hike.gpxFile)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    func importGPX(_ url: URL) -> String {
+        let target = gpxRoot.appendingPathComponent(url.lastPathComponent)
+        if !FileManager.default.fileExists(atPath: target.path) {
+            try? FileManager.default.copyItem(at: url, to: target)
+        }
+        return url.lastPathComponent
+    }
+
+    // MARK: Sauvegarde
+
+    nonisolated static func makeZip(of folder: URL, to dest: URL) throws {
+        var coordError: NSError?
+        var outcome: Result<Void, Error> = .failure(CocoaError(.fileWriteUnknown))
+        NSFileCoordinator().coordinate(readingItemAt: folder, options: .forUploading,
+                                       error: &coordError) { zipURL in
+            do {
+                try? FileManager.default.removeItem(at: dest)
+                try FileManager.default.copyItem(at: zipURL, to: dest)
+                outcome = .success(())
+            } catch {
+                outcome = .failure(error)
+            }
+        }
+        if let coordError { throw coordError }
+        try outcome.get()
+    }
+}
