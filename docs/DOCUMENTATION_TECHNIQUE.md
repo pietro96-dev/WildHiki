@@ -58,6 +58,7 @@ Randonnée (projet Xcode, cible « Randonnée »)
 │   ├── Hike.swift                   Hike, constantes globales, extensions de formatage
 │   ├── Cotation.swift               Cotation CAS : niveaux et couleurs (SwiftUI et AppKit)
 │   └── GPX.swift                    Lecture des GPX et calculs (distance, profil, dénivelés)
+│   └── Weather.swift                Déduction du temps depuis le texte libre, icônes, boutons rapides
 ├── Data/
 │   ├── Store.swift                  HikeStore : persistance, médias, sauvegardes, restauration
 │   ├── TrackCache.swift             Cache mémoire des tracés de la carte globale
@@ -132,7 +133,7 @@ flowchart TD
 | `distanceKm` | `Double` | Distance en km. |
 | `ascent`, `descent` | `Double` | Dénivelés en mètres. |
 | `durationMinutes` | `Int` | Durée totale en minutes. |
-| `weather` | `String` | Texte libre. `weatherIcon` en déduit un symbole par mots-clés (orage, neige, pluie, brouillard, nuage, soleil). |
+| `weather` | `String` | Texte libre, enregistré tel quel dans `randos.json`. `weatherKind` en déduit un type de temps (`Weather`) par mots-clés (orage, neige, pluie, brouillard, nuage, soleil), et `weatherIcon` en donne le symbole. |
 | `companions` | `String` | « seul » par défaut, sinon texte libre. |
 | `gpxFile` | `String` | **Nom** du fichier dans `GPX/` (pas un chemin). Vide si aucun. |
 | `photoFolder` | `String` | **Nom** du sous-dossier dans `Medias/`. Vide : nom proposé calculé par `Hike.suggestedFolder`. |
@@ -142,7 +143,7 @@ flowchart TD
 | `coverFile` | `String` | Nom du fichier image de couverture. Vide : première image par ordre de nom. |
 | `marmots` | `Bool` | Marmottes observées. |
 
-Propriétés calculées utiles : `durationText`, `cantons`, `topLevel` (niveau numérique le plus élevé de la cotation : `T3/T4` donne 4), `weatherIcon`, `distanceText`, `ascentText`, `descentText`.
+Propriétés calculées utiles : `durationText`, `cantons`, `topLevel` (niveau numérique le plus élevé de la cotation : `T3/T4` donne 4), `weatherIcon`, `weatherKind`, `distanceText`, `ascentText`, `descentText`.
 
 ### 5.2 Évolution du schéma
 
@@ -275,7 +276,7 @@ Formulaire en feuille de 560 × 720, découpé en cartes : GPX, Itinéraire, Eff
 
 - **Suggestion GPX** : `.task(id: hike.gpxFile)` charge le GPX en arrière-plan ; si ses valeurs diffèrent de celles saisies (`suggestionDiffers`), un encadré propose **Appliquer** (`applySuggestion`). Le dénivelé n'est repris que si le GPX contient des altitudes (`!s.profile.isEmpty`), et la durée uniquement si le GPX contient des horodatages.
 - **Avertissements** : `warnings` signale durée ou distance à zéro et date future pour une randonnée non « prévue » ; l'alerte permet d'enregistrer quand même.
-- **Conditions** : propose des boutons météo (`weatherChips`) qui ajoutent le mot séparé par « / ». Si des accompagnants existent déjà dans l'historique (`!companionSuggestions.isEmpty`), affiche les 6 plus fréquents. L'interrupteur **Marmottes** est affiché dans tous les cas, indépendamment de l'historique des accompagnants.
+- **Conditions** : propose des boutons météo (`Weather.chips`) (défini dans `Weather.swift`) qui ajoutent le mot séparé par « / ». Si des accompagnants existent déjà dans l'historique (`!companionSuggestions.isEmpty`), affiche les 6 plus fréquents. L'interrupteur **Marmottes** est affiché dans tous les cas, indépendamment de l'historique des accompagnants.
 - **Médias** : `mediaZone` (zone de dépôt acceptant fichiers et dossiers via `dropDestination(for: URL.self)`, bouton *Ajouter…*), vignettes `FormMediaThumb` (84 × 84), croix de retrait, étoile de couverture. L'état `addedURLs` mémorise les fichiers ajoutés dans la session ; l'état `toTrash` mémorise les fichiers existants retirés par l'utilisateur : ils sont filtrés de la grille par `refreshMedia`, un message orange en indique le nombre, et ils ne partent à la Corbeille que dans `save()`. Le dossier est fixé au premier ajout (nom proposé calculé à ce moment-là).
 - **Composants annexes** : `DecimalField` (accepte point ou virgule), `EditTile`, `DateField` (calendrier graphique en popover), `FormMediaThumb`.
 - **Remarque** : `continueBullet` gère les listes à puces (« - » + espace devient « • », Entrée prolonge la liste, Entrée sur une puce vide la termine).
@@ -470,6 +471,12 @@ Modifier le seuil de `GPXLoader.gainLoss(_:threshold:)` (3 m par défaut) ou la 
 ### 14.8 Ajouter un format d'export
 
 S'inspirer de `exportPDF` dans `ContentView` : panneau `NSSavePanel`, tâche asynchrone, message d'erreur remonté par `backupMessage`.
+
+### 14.9 Ajouter un type de temps
+
+1. `Weather.swift` : ajouter un cas à `enum Weather`, son icône dans icon, et la condition dans `guess(from:)` (l'ordre des tests compte : le premier qui correspond gagne).
+2. Si un bouton rapide est voulu, l'ajouter à `Weather.chips`.
+3. Mettre à jour `HelpView.swift` si le comportement visible change.
 
 ## 15. Build et distribution
 

@@ -17,12 +17,6 @@ struct HikeFormView: View {
     @State private var dropTargeted = false
     @State private var mediaNotice: String?
 
-    private let weatherChips: [(icon: String, word: String)] = [
-        ("sun.max.fill", "soleil"), ("cloud.sun.fill", "nuages"), ("cloud.fill", "nuageux"),
-        ("cloud.rain.fill", "pluie"), ("cloud.bolt.rain.fill", "orages"),
-        ("snowflake", "neige"), ("cloud.fog.fill", "brouillard")
-    ]
-
     private var hours: Binding<Int> {
         Binding(get: { hike.durationMinutes / 60 },
                 set: { hike.durationMinutes = max($0, 0) * 60 + hike.durationMinutes % 60 })
@@ -235,7 +229,7 @@ struct HikeFormView: View {
             field("") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 6)],
                           alignment: .leading, spacing: 6) {
-                    ForEach(weatherChips, id: \.word) { chip in
+                    ForEach(Weather.chips, id: \.word) { chip in
                         Button { addWeather(chip.word) } label: {
                             Label(chip.word, systemImage: chip.icon)
                                 .font(.caption).lineLimit(1)

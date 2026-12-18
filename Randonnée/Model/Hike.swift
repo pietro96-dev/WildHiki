@@ -65,17 +65,8 @@ struct Hike: Identifiable, Codable, Hashable {
 
     var topLevel: Int { Cotation.level(difficulty) }
 
-    var weatherIcon: String {
-        let w = weather.lowercased()
-        if w.contains("orage") { return "cloud.bolt.rain.fill" }
-        if w.contains("neige") { return "cloud.snow.fill" }
-        if w.contains("pluie") { return "cloud.rain.fill" }
-        if w.contains("brouillard") { return "cloud.fog.fill" }
-        if w.contains("nuag") && w.contains("soleil") { return "cloud.sun.fill" }
-        if w.contains("nuag") { return "cloud.fill" }
-        if w.contains("soleil") { return "sun.max.fill" }
-        return "cloud.sun"
-    }
+    var weatherKind: Weather { Weather.guess(from: weather) }
+    var weatherIcon: String { weatherKind.icon }
 
     static func suggestedFolder(date: Date, name: String) -> String {
         let f = DateFormatter()
