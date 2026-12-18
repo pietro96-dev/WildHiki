@@ -64,8 +64,9 @@ struct StatsView: View {
     }
 
     private var levels: [Level] {
-        (1...6).map { l in
-            Level(label: "T\(l)", count: selected.filter { $0.topLevel == l }.count)
+        Cotation.basic.map { label in
+            let l = Cotation.level(label)
+            return Level(label: label, count: selected.filter { $0.topLevel == l }.count)
         }
     }
 
@@ -112,9 +113,9 @@ struct StatsView: View {
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
             StatTile(icon: "figure.hiking", label: "Sorties", value: "\(selected.count)")
             StatTile(icon: "point.topleft.down.to.point.bottomright.curvepath", label: "Distance totale",
-                     value: "\(totalKm.formatted(.number.precision(.fractionLength(0...2)).locale(appLocale))) km")
+                     value: "\(numberText(totalKm, maxDecimals: 2)) km")
             StatTile(icon: "arrow.up.right", label: "Dénivelé + total",
-                     value: "\(totalAscent.formatted(.number.precision(.fractionLength(0...1)).locale(appLocale))) m")
+                     value: "\(numberText(totalAscent, maxDecimals: 1)) m")
             StatTile(icon: "clock", label: "Durée totale", value: durationString(totalMinutes))
         }
     }

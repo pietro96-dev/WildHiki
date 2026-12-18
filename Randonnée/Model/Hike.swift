@@ -1,13 +1,7 @@
 import Foundation
 
-let appLocale = Locale(identifier: Locale.preferredLanguages.first ?? "fr_CH")
-
 nonisolated let videoExtensions: Set<String> = ["mp4", "mov", "m4v"]
 nonisolated let imageExtensions: Set<String> = ["jpg", "jpeg", "png", "heic", "heif", "gif", "tiff", "webp"]
-
-func durationString(_ minutes: Int) -> String {
-    "\(minutes / 60) h \(String(format: "%02d", minutes % 60)) min"
-}
 
 struct Hike: Identifiable, Codable, Hashable {
     var id = UUID()
@@ -69,31 +63,6 @@ struct Hike: Identifiable, Codable, Hashable {
     var weatherIcon: String { weatherKind.icon }
 
     static func suggestedFolder(date: Date, name: String) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return "\(f.string(from: date)) - \(name)"
-    }
-}
-
-extension Hike {
-    var distanceText: String {
-        "\(distanceKm.formatted(.number.precision(.fractionLength(0...2)).locale(appLocale))) km"
-    }
-    var ascentText: String {
-        "\(ascent.formatted(.number.precision(.fractionLength(0...1)).locale(appLocale))) m"
-    }
-    var descentText: String {
-        "\(descent.formatted(.number.precision(.fractionLength(0...1)).locale(appLocale))) m"
-    }
-}
-
-extension Date {
-    var longText: String {
-        let s = formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(appLocale))
-        return s.prefix(1).uppercased() + s.dropFirst()
-    }
-    var shortText: String {
-        formatted(.dateTime.day().month(.abbreviated).year().locale(appLocale))
+        "\(date.fileDayText) - \(name)"
     }
 }

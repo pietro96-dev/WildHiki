@@ -361,7 +361,7 @@ private struct PDFProfile: View {
         let span = max(hi - lo, 1)
         let maxKm = max(points.last?.km ?? 1, 0.1)
         let coords = points.map { pt($0, lo: lo, span: span, maxKm: maxKm) }
-        let kmText = maxKm.formatted(.number.precision(.fractionLength(0...1)).locale(appLocale))
+        let kmText = numberText(maxKm, maxDecimals: 1)
         let tickValues = ticks(lo: lo, hi: hi)
         let peak = points.max(by: { $0.ele < $1.ele })
         let peakPt = peak.map { pt($0, lo: lo, span: span, maxKm: maxKm) }

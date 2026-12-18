@@ -4,6 +4,9 @@ import AppKit
 enum Cotation {
     nonisolated static let all = ["T1", "T1/T2", "T2", "T2/T3", "T3",
                                   "T3/T4", "T4", "T4/T5", "T5", "T6"]
+    
+    /// Niveaux simples (T1 à T6), sans les cotations composées comme T3/T4.
+    static let basic = Cotation.all.filter { !$0.contains("/") }
 
     nonisolated static func level(_ difficulty: String) -> Int {
         guard let last = difficulty.split(separator: "/").last,

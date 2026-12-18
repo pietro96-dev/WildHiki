@@ -368,7 +368,7 @@ struct ContentView: View {
                 }
                 Picker("Difficulté", selection: $difficultyFilter) {
                     Text("Toutes").tag(String?.none)
-                    ForEach(["T1", "T2", "T3", "T4", "T5", "T6"], id: \.self) { level in
+                    ForEach(Cotation.basic, id: \.self) { level in
                         Text(level).tag(Optional(level))
                     }
                 }
@@ -520,12 +520,8 @@ struct ContentView: View {
     }
 
     private func exportBackup() {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "MesRandos-sauvegarde-\(f.string(from: Date())).zip"
+        panel.nameFieldStringValue = "MesRandos-sauvegarde-\(Date().fileDayText).zip"
         panel.allowedContentTypes = [.zip]
         guard panel.runModal() == .OK, let dest = panel.url else { return }
 

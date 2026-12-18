@@ -562,10 +562,10 @@ struct HikeFormView: View {
     }
 
     private func suggestionSummary(_ s: RouteData) -> String {
-        var parts = ["\(roundedKm(s).formatted(.number.precision(.fractionLength(0...2)).locale(appLocale))) km"]
+        var parts = ["\(numberText(roundedKm(s), maxDecimals: 2)) km"]
         if !s.profile.isEmpty {
-            let up = s.ascent.formatted(.number.precision(.fractionLength(0...1)).locale(appLocale))
-            let down = s.descent.formatted(.number.precision(.fractionLength(0...1)).locale(appLocale))
+            let up = numberText(s.ascent, maxDecimals: 1)
+            let down = numberText(s.descent, maxDecimals: 1)
             parts.append("+\(up) m / −\(down) m")
         }
         if let m = s.durationMinutes { parts.append(durationString(m)) }

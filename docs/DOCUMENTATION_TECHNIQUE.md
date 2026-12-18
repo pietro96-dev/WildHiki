@@ -55,9 +55,10 @@ Randonnée (projet Xcode, cible « Randonnée »)
 ├── Assets.xcassets                  Icône (AppIcon)
 ├── Randonne-e-Info.plist            Réglages Info de l'application
 ├── Model/
-│   ├── Hike.swift                   Hike, constantes globales, extensions de formatage
+│   ├── Hike.swift                   Hike, extensions de fichiers médias
 │   ├── Cotation.swift               Cotation CAS : niveaux et couleurs (SwiftUI et AppKit)
-│   └── GPX.swift                    Lecture des GPX et calculs (distance, profil, dénivelés)
+│   ├── GPX.swift                    Lecture des GPX et calculs (distance, profil, dénivelés)
+│   ├── Formatting.swift             Locale d'affichage, formatage des nombres, durées et dates
 │   └── Weather.swift                Déduction du temps depuis le texte libre, icônes, boutons rapides
 ├── Data/
 │   ├── Store.swift                  HikeStore : persistance, médias, sauvegardes, restauration
@@ -149,19 +150,26 @@ Propriétés calculées utiles : `durationText`, `cantons`, `topLevel` (niveau n
 
 `Hike` implémente `init(from:)` à la main avec `decodeIfPresent(...) ?? valeurParDéfaut` pour **chaque** champ. Conséquence : ajouter un champ ne casse jamais la lecture d'un ancien `randos.json` ; il reçoit simplement sa valeur par défaut. C'est la règle à respecter pour toute évolution (voir la recette 14.1).
 
-### 5.3 Constantes et fonctions globales (`Hike.swift`)
+### 5.3 Constantes (`Hike.swift`) et formatage (`Formatting.swift`)
 
-- `appLocale` : objet `Locale` qui fixe le format des dates, des nombres et des noms de mois à l'écran. Il est construit à partir de la première langue des réglages du Mac (`Locale.preferredLanguages.first`), avec le français de Suisse (`fr_CH`) en repli. Il est appliqué à toutes les vues dans `MesRandosApp.swift` (`.environment(\.locale, appLocale)`) et passé explicitement aux formatages faits en code (`.formatted(... .locale(appLocale))`). Il n'affecte que l'affichage : les données de `randos.json` sont écrites dans un format neutre (point décimal, dates ISO 8601).
+Dans `Hike.swift` :
+
 - `videoExtensions`, `imageExtensions` : extensions de fichiers reconnues comme médias. Elles sont déclarées `nonisolated` pour pouvoir être lues hors du thread principal.
-- `durationString(_:)`, `Date.longText`, `Date.shortText` : formatage français.
 
-### 5.4 Cotation et couleurs (`Cotation.swift`)
+Dans `Formatting.swift` :
+
+- `appLocale` : (garde ton texte actuel, de « objet `Locale` » jusqu'à « dates ISO 8601) ».)
+- `numberText(_:maxDecimals:)` : nombre formaté avec `appLocale`, avec au plus N décimales (distances, dénivelés, bilan). Seule exception : `DecimalField.format` dans `HikeFormView.swift`, qui supprime les séparateurs de milliers pendant la saisie.
+- `durationString(_:)`, `Date.longText`, `Date.shortText`, `Date.timeText`, `Date.shortDateTimeText` : formatage d'affichage, qui suit `appLocale`.
+- `metersText(_:)` (altitude arrondie à l'entier) et `coordText(_:)` (`(lat, lon)`, 6 décimales, point décimal).
+- `posixFormatter(_:)`, `Date.fileDayText` (`yyyy-MM-dd`) et `Date.fileStampText` (`yyyy-MM-dd-HHmmss`) : noms de dossiers et de sauvegardes, lecture des dates EXIF. Ils utilisent la locale neutre `en_US_POSIX`, donc la langue du Mac n'a aucune influence. Ne jamais les remplacer par un formateur qui suit `appLocale` : le lien avec les anciens dossiers et sauvegardes serait coupé.
 
 ### 5.4 Cotation et couleurs (`Cotation.swift`)
 
 L'énumération `Cotation` centralise la liste des cotations CAS, le calcul du niveau et les couleurs :
 
 - `Cotation.all` : liste ordonnée des cotations proposées (`T1`, `T1/T2`, … `T6`).
+- `Cotation.basic` : niveaux simples (T1 à T6), déduits de all sans les cotations composées. Utilisée par le filtre de difficulté (`ContentView.swift`) et la répartition du bilan (`StatsView.swift`).
 - `Cotation.level(_:)` : dernier chiffre de la cotation (ex. `T3/T4` → `4`), `1` si la cotation est illisible.
 - `Cotation.color(for:)` et `Cotation.textColor(for:)` : couleurs SwiftUI à partir d'une cotation ; les variantes `forLevel:` partent d'un niveau.
 - `Cotation.nsColor(forLevel:)` : couleur AppKit.
@@ -190,6 +198,8 @@ Points importants :
 - Les sauvegardes JSON ne contiennent **que la liste** des randonnées. Les photos, vidéos et GPX ne sont sauvegardés que par l'export zip complet.
 - Les fichiers médias ne sont reliés à une randonnée que par le **nom** du dossier (`photoFolder`). Renommer un dossier à la main dans le Finder sans mettre à jour la fiche coupe le lien.
 - Un fichier GPX peut être partagé par plusieurs randonnées. À la suppression avec option « corbeille », le GPX n'est mis à la corbeille que s'il n'est utilisé par aucune autre fiche.
+
+Les noms des fichiers de sauvegarde, d'avant-restauration et de copie corrompue sont produits par `Date.fileDayText` et `Date.fileStampText` (voir 5.3) : ne pas changer leur format.
 
 ## 7. Le store : `HikeStore` (`Store.swift`)
 
@@ -276,7 +286,7 @@ Formulaire en feuille de 560 × 720, découpé en cartes : GPX, Itinéraire, Eff
 
 - **Suggestion GPX** : `.task(id: hike.gpxFile)` charge le GPX en arrière-plan ; si ses valeurs diffèrent de celles saisies (`suggestionDiffers`), un encadré propose **Appliquer** (`applySuggestion`). Le dénivelé n'est repris que si le GPX contient des altitudes (`!s.profile.isEmpty`), et la durée uniquement si le GPX contient des horodatages.
 - **Avertissements** : `warnings` signale durée ou distance à zéro et date future pour une randonnée non « prévue » ; l'alerte permet d'enregistrer quand même.
-- **Conditions** : propose des boutons météo (`Weather.chips`) (défini dans `Weather.swift`) qui ajoutent le mot séparé par « / ». Si des accompagnants existent déjà dans l'historique (`!companionSuggestions.isEmpty`), affiche les 6 plus fréquents. L'interrupteur **Marmottes** est affiché dans tous les cas, indépendamment de l'historique des accompagnants.
+- **Conditions** : propose des boutons météo (`Weather.chips`, défini dans `Weather.swift`) qui ajoutent le mot séparé par « / ». Si des accompagnants existent déjà dans l'historique (`!companionSuggestions.isEmpty`), affiche les 6 plus fréquents. L'interrupteur **Marmottes** est affiché dans tous les cas, indépendamment de l'historique des accompagnants.
 - **Médias** : `mediaZone` (zone de dépôt acceptant fichiers et dossiers via `dropDestination(for: URL.self)`, bouton *Ajouter…*), vignettes `FormMediaThumb` (84 × 84), croix de retrait, étoile de couverture. L'état `addedURLs` mémorise les fichiers ajoutés dans la session ; l'état `toTrash` mémorise les fichiers existants retirés par l'utilisateur : ils sont filtrés de la grille par `refreshMedia`, un message orange en indique le nombre, et ils ne partent à la Corbeille que dans `save()`. Le dossier est fixé au premier ajout (nom proposé calculé à ce moment-là).
 - **Composants annexes** : `DecimalField` (accepte point ou virgule), `EditTile`, `DateField` (calendrier graphique en popover), `FormMediaThumb`.
 - **Remarque** : `continueBullet` gère les listes à puces (« - » + espace devient « • », Entrée prolonge la liste, Entrée sur une puce vide la termine).
@@ -340,7 +350,7 @@ Carte globale : `GlobalMapSheet` (la feuille SwiftUI : en-tête, filtres, carte,
 - **Périmètre** : seules les randonnées **faites** (`!isPlanned`) comptent. Le menu « Période » limite à une année ; sans sélection, toutes les années sont incluses. Si aucune randonnée ne correspond, un message le dit.
 - **Tuiles** : nombre de sorties, distance totale, dénivelé positif total, durée totale (en réutilisant `StatTile`).
 - **Graphique** : barres (`BarMark`) avec choix de la mesure (`Metric` : distance ou dénivelé +). Sans année choisie, une barre par année ; avec une année, une barre par mois (libellés abrégés selon `appLocale`). Quand il y a trois barres ou moins, leur largeur est fixée à 60 pt.
-- **Répartition par difficulté** : une barre par niveau T1 à T6, colorée comme la cotation. Le niveau d'une randonnée est `topLevel` : une cotation `T3/T4` est donc comptée en **T4**.
+- **Répartition par difficulté** : une barre par niveau de `Cotation.basic`, colorée comme la cotation. Le niveau d'une randonnée est `topLevel` : une cotation `T3/T4` est donc comptée en **T4**.
 - **Records** : trois tuiles (plus longue distance, plus gros dénivelé +, plus longue durée) avec le nom de la randonnée concernée.
 - Types internes : `Metric`, `Bucket`, `Level`.
 
@@ -374,10 +384,7 @@ Tous sont `nonisolated` : ils peuvent être créés et lus hors du thread princi
 | `KmMark` | Un repère kilométrique : `km` (entier) et `coord`. |
 | `RouteData` | Résultat complet : `coords`, `profile`, `kmMarks`, `totalKm`, `ascent`, `descent`, `durationMinutes?`, `startDate?`, `error?`. Un `RouteData()` vide est valide ; un échec renvoie `RouteData(error: "…")`. |
 
-Fonctions utilitaires globales :
-
-- `metersText(_:)` : altitude arrondie à l'entier, formatée avec `appLocale` (par exemple « 2'447 m » en `fr_CH`).
-- `coordText(_:)` : `(lat, lon)` avec 6 décimales (`String(format:)`, donc point décimal).
+`metersText(_:)` et `coordText(_:)` sont dans Formatting.swift (voir 5.3).
 
 ### 9.2 Lecture : `GPXLoader.load(from:)`
 
@@ -458,7 +465,7 @@ Créer une vue SwiftUI de 595 × 842 pt (voir `PDFPhotosPage` comme modèle), pu
 
 ### 14.5 Changer une cotation ou une couleur
 
-La liste est `Cotation.all` (`Cotation.swift`). Les couleurs sont dans le même fichier. 
+La liste est `Cotation.all` (`Cotation.swift`) ; `Cotation.basic` en est déduite, donc rien d'autre à modifier. Les couleurs sont dans le même fichier.
 
 ### 14.6 Modifier le rayon de regroupement des départs
 
@@ -474,7 +481,7 @@ S'inspirer de `exportPDF` dans `ContentView` : panneau `NSSavePanel`, tâche asy
 
 ### 14.9 Ajouter un type de temps
 
-1. `Weather.swift` : ajouter un cas à `enum Weather`, son icône dans icon, et la condition dans `guess(from:)` (l'ordre des tests compte : le premier qui correspond gagne).
+1. `Weather.swift` : ajouter un cas à `enum Weather`, son icône dans `icon`, et la condition dans `guess(from:)` (l'ordre des tests compte : le premier qui correspond gagne).
 2. Si un bouton rapide est voulu, l'ajouter à `Weather.chips`.
 3. Mettre à jour `HelpView.swift` si le comportement visible change.
 

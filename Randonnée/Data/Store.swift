@@ -98,12 +98,8 @@ final class HikeStore: ObservableObject {
     private func dailySnapshot() {
         let fm = FileManager.default
         guard fm.fileExists(atPath: dataURL.path) else { return }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        let target = snapshotRoot.appendingPathComponent("randos-\(f.string(from: Date())).json")
+        let target = snapshotRoot.appendingPathComponent("randos-\(Date().fileDayText).json")
         if !fm.fileExists(atPath: target.path) { try? fm.copyItem(at: dataURL, to: target) }
-
         for old in snapshotFiles().filter({ !$0.manual }).dropFirst(14) {
             try? fm.removeItem(at: old.url)
         }
@@ -126,10 +122,7 @@ final class HikeStore: ObservableObject {
         }
         save()
         let fm = FileManager.default
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd-HHmmss"
-        let target = snapshotRoot.appendingPathComponent("randos-\(f.string(from: Date())).json")
+        let target = snapshotRoot.appendingPathComponent("randos-\(Date().fileStampText).json")
         try? fm.removeItem(at: target)
         do {
             try fm.copyItem(at: dataURL, to: target)
@@ -140,7 +133,7 @@ final class HikeStore: ObservableObject {
 
         let done = hikes.filter { !$0.isPlanned }.count
         let planned = hikes.count - done
-        let time = Date().formatted(.dateTime.hour().minute().locale(appLocale))
+        let time = Date().timeText
         return """
         Sauvegarde créée à \(time).
 
@@ -156,10 +149,7 @@ final class HikeStore: ObservableObject {
         }
         let fm = FileManager.default
         if fm.fileExists(atPath: dataURL.path) {
-            let f = DateFormatter()
-            f.locale = Locale(identifier: "en_US_POSIX")
-            f.dateFormat = "yyyy-MM-dd-HHmmss"
-            let copy = root.appendingPathComponent("randos.avant-restauration-\(f.string(from: Date())).json")
+            let copy = root.appendingPathComponent("randos.avant-restauration-\(Date().fileStampText).json")
             try? fm.copyItem(at: dataURL, to: copy)
         }
         savingBlocked = false
@@ -169,12 +159,8 @@ final class HikeStore: ObservableObject {
     }
     
     private func snapshotFiles() -> [(url: URL, date: Date, manual: Bool)] {
-        let day = DateFormatter()
-        day.locale = Locale(identifier: "en_US_POSIX")
-        day.dateFormat = "yyyy-MM-dd"
-        let full = DateFormatter()
-        full.locale = Locale(identifier: "en_US_POSIX")
-        full.dateFormat = "yyyy-MM-dd-HHmmss"
+        let day = posixFormatter("yyyy-MM-dd")
+        let full = posixFormatter("yyyy-MM-dd-HHmmss")
         let files = (try? FileManager.default.contentsOfDirectory(
             at: snapshotRoot, includingPropertiesForKeys: nil)) ?? []
         return files.compactMap { url -> (url: URL, date: Date, manual: Bool)? in
@@ -190,10 +176,7 @@ final class HikeStore: ObservableObject {
     }
 
     private static func snapshotLabel(date: Date, manual: Bool) -> String {
-        if manual {
-            return date.formatted(.dateTime.day().month(.abbreviated).year().hour().minute()
-                .locale(appLocale))
-        }
+        if manual { return date.shortDateTimeText }
         return "\(date.shortText) (auto)"
     }
     
@@ -264,10 +247,7 @@ final class HikeStore: ObservableObject {
         defer { try? fm.removeItem(at: plan.tempDir) }
 
         if fm.fileExists(atPath: dataURL.path) {
-            let f = DateFormatter()
-            f.locale = Locale(identifier: "en_US_POSIX")
-            f.dateFormat = "yyyy-MM-dd-HHmmss"
-            let copy = root.appendingPathComponent("randos.avant-restauration-\(f.string(from: Date())).json")
+            let copy = root.appendingPathComponent("randos.avant-restauration-\(Date().fileStampText).json")
             try? fm.copyItem(at: dataURL, to: copy)
         }
 
@@ -323,10 +303,7 @@ final class HikeStore: ObservableObject {
     private func keepCorruptedCopy() {
         let fm = FileManager.default
         guard fm.fileExists(atPath: dataURL.path) else { return }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd-HHmmss"
-        let copy = root.appendingPathComponent("randos.corrompu-\(f.string(from: Date())).json")
+        let copy = root.appendingPathComponent("randos.corrompu-\(Date().fileStampText).json")
         try? fm.copyItem(at: dataURL, to: copy)
     }
 
@@ -403,9 +380,7 @@ final class HikeStore: ObservableObject {
     }
 
     private static func parseFolderName(_ name: String) -> (date: Date, title: String)? {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
+        let f = posixFormatter("yyyy-MM-dd")
         guard name.count >= 10, let d = f.date(from: String(name.prefix(10))) else { return nil }
         var rest = String(name.dropFirst(10)).trimmingCharacters(in: .whitespaces)
         if rest.hasPrefix("-") {
@@ -509,9 +484,7 @@ final class HikeStore: ObservableObject {
            let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
            let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any],
            let s = exif[kCGImagePropertyExifDateTimeOriginal] as? String {
-            let f = DateFormatter()
-            f.locale = Locale(identifier: "en_US_POSIX")
-            f.dateFormat = "yyyy:MM:dd HH:mm:ss"
+            let f = posixFormatter("yyyy:MM:dd HH:mm:ss")
             if let d = f.date(from: s) { return d }
         }
         let v = try? url.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])

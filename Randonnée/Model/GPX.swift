@@ -1,5 +1,6 @@
 import SwiftUI
 import MapKit
+import CoreLocation
 
 // MARK: - Données
 
@@ -32,14 +33,6 @@ nonisolated struct RouteData {
     var durationMinutes: Int?
     var error: String?
     var startDate: Date?
-}
-
-func metersText(_ value: Double) -> String {
-    "\(Int(value.rounded()).formatted(.number.locale(appLocale))) m"
-}
-
-func coordText(_ c: CLLocationCoordinate2D) -> String {
-    String(format: "(%.6f, %.6f)", c.latitude, c.longitude)
 }
 
 // MARK: - Chargement GPX
