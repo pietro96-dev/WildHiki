@@ -1,5 +1,4 @@
-import SwiftUI
-import MapKit
+import Foundation
 import CoreLocation
 
 // MARK: - Données
@@ -106,8 +105,8 @@ nonisolated enum GPXLoader {
         var profile: [ProfilePoint] = []
         var up = 0.0, down = 0.0
         if let elevs {
-            let step = max(1, pts.count / 400)
-            var idx = Array(stride(from: 0, to: pts.count, by: step))
+            let profileStep = max(1, pts.count / 400)
+            var idx = Array(stride(from: 0, to: pts.count, by: profileStep))
             if idx.last != pts.count - 1 { idx.append(pts.count - 1) }
             let raw = idx.map { elevs[$0] }
             for (k, i) in idx.enumerated() {

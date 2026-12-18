@@ -217,7 +217,7 @@ struct MediaViewer: View {
 
         let d = HikeStore.captureDate(of: url)
         if d.timeIntervalSince1970 > 0 {
-            dateText = d.formatted(.dateTime.day().month(.abbreviated).year().hour().minute().locale(appLocale))
+            dateText = d.shortDateTimeText
         }
         if isVideo {
             player = AVPlayer(url: url)

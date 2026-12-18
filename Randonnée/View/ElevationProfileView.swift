@@ -31,7 +31,7 @@ struct ElevationProfileView: View {
                     .foregroundStyle(Color.accentColor)
                     .annotation(position: .top, spacing: 6,
                                 overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
-                        Text("\(h.km.formatted(.number.precision(.fractionLength(0...1)).locale(appLocale))) km · \(metersText(h.ele))")
+                        Text("\(numberText(h.km, maxDecimals: 1)) km · \(metersText(h.ele))")
                             .font(.caption.bold())
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(.regularMaterial, in: Capsule())

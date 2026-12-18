@@ -288,7 +288,7 @@ private struct PDFFirstPage: View {
 
             Spacer(minLength: 0)
 
-            Text("MesRandos · exporté le \(Date().shortText)")
+            Text("Randonnée · exporté le \(Date().shortText)")
                 .font(.system(size: 8))
                 .foregroundStyle(.secondary)
         }

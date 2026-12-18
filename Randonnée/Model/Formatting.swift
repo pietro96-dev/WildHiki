@@ -41,6 +41,9 @@ extension Date {
     var shortText: String {
         formatted(.dateTime.day().month(.abbreviated).year().locale(appLocale))
     }
+    var monthShortText: String {
+        formatted(.dateTime.month(.abbreviated).locale(appLocale))
+    }
     var fileDayText: String {
         posixFormatter("yyyy-MM-dd").string(from: self)
     }

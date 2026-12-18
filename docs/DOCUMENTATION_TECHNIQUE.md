@@ -159,8 +159,8 @@ Dans `Hike.swift` :
 Dans `Formatting.swift` :
 
 - `appLocale` : (garde ton texte actuel, de « objet `Locale` » jusqu'à « dates ISO 8601) ».)
-- `numberText(_:maxDecimals:)` : nombre formaté avec `appLocale`, avec au plus N décimales (distances, dénivelés, bilan). Seule exception : `DecimalField.format` dans `HikeFormView.swift`, qui supprime les séparateurs de milliers pendant la saisie.
-- `durationString(_:)`, `Date.longText`, `Date.shortText`, `Date.timeText`, `Date.shortDateTimeText` : formatage d'affichage, qui suit `appLocale`.
+- `numberText(_:maxDecimals:)` : nombre formaté avec `appLocale`, avec au plus N décimales (distances, dénivelés, bilan). Exceptions : la saisie dans `HikeFormView.swift` (`DecimalField.format` pour la distance et les dénivelés, et les champs heures et minutes), qui supprime les séparateurs de milliers.
+- `durationString(_:)`, `Date.longText`, `Date.shortText`, `Date.timeText`, `Date.shortDateTimeText`, `Date.monthShortText` (mois abrégé, utilisé par l'axe du bilan dans `StatsView.swift`) : formatage d'affichage, qui suit `appLocale`.
 - `metersText(_:)` (altitude arrondie à l'entier) et `coordText(_:)` (`(lat, lon)`, 6 décimales, point décimal).
 - `posixFormatter(_:)`, `Date.fileDayText` (`yyyy-MM-dd`) et `Date.fileStampText` (`yyyy-MM-dd-HHmmss`) : noms de dossiers et de sauvegardes, lecture des dates EXIF. Ils utilisent la locale neutre `en_US_POSIX`, donc la langue du Mac n'a aucune influence. Ne jamais les remplacer par un formateur qui suit `appLocale` : le lien avec les anciens dossiers et sauvegardes serait coupé.
 
@@ -338,7 +338,7 @@ Carte globale : `GlobalMapSheet` (la feuille SwiftUI : en-tête, filtres, carte,
 - **Taille** : 85 % de la largeur et 88 % de la hauteur de l'écran principal, avec un minimum de 900 × 650.
 - **Images** : chargées avec `NSImage(contentsOf:)`, affichées en `scaledToFit` sur un fond flou de la même image. Zoom par pincement (jusqu'à 8×), double-clic (2,5×, ou retour à 1×) et déplacement par glissement quand l'image est zoomée. Le zoom est réinitialisé à chaque changement de média.
 - **Vidéos** : un `AVPlayer` est créé et démarre automatiquement ; il est mis en pause quand on change de média ou qu'on ferme.
-- **Navigation** : flèches gauche et droite (circulaire), clic sur une miniature de la bande du bas (`ThumbnailView`, 56 px), compteur et nom du fichier en haut, date de prise de vue via `HikeStore.captureDate(of:)`.
+- **Navigation** : flèches gauche et droite (circulaire), clic sur une miniature de la bande du bas (`ThumbnailView`, 56 px), compteur et nom du fichier en haut. La date de prise de vue (`HikeStore.captureDate(of:)`) est affichée avec `shortDateTimeText`, seulement si elle est connue.
 - **Raccourcis** : ← et → pour naviguer, ⌘⌫ pour mettre à la corbeille, Échap pour fermer.
 - **Suppression** : après confirmation, le fichier est mis à la corbeille et retiré de la liste locale ; la visionneuse passe au suivant, ou se ferme s'il n'y en a plus. Si le fichier supprimé était la couverture, `coverURL(for:)` revient à la première image, car il vérifie que le fichier existe.
 - `DeleteButton` (défini dans ce fichier) est le bouton rond rouge de suppression, avec effet de survol.

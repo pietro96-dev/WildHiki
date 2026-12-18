@@ -46,14 +46,11 @@ struct StatsView: View {
 
     private var buckets: [Bucket] {
         if let year {
-            let f = DateFormatter()
-            f.locale = appLocale
-            f.dateFormat = "MMM"
             return (1...12).map { m in
                 let v = selected.filter { cal.component(.month, from: $0.date) == m }
                     .reduce(0) { $0 + value($1) }
                 let d = cal.date(from: DateComponents(year: year, month: m, day: 1)) ?? Date()
-                return Bucket(id: m, label: f.string(from: d), value: v)
+                return Bucket(id: m, label: d.monthShortText, value: v)
             }
         }
         return years.reversed().map { y in
