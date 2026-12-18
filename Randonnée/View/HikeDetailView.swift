@@ -17,6 +17,7 @@ struct HikeDetailView: View {
     @State private var routeStatus = ""
     @State private var recenter = 0
     @State private var autoCover: String?
+    @State private var reloadTask: Task<Void, Never>?
     
     @AppStorage("mapStyle") private var mapStyle: RouteMapStyle = .swisstopo
     @AppStorage("thumbSize") private var thumbSize: Double = 130
@@ -211,8 +212,19 @@ struct HikeDetailView: View {
     }
 
     private func reload() {
-        files = store.mediaFiles(for: hike, sort: mediaSort)
-        autoCover = store.mediaFiles(for: hike).first?.lastPathComponent
+        reloadTask?.cancel()
+        let quick = store.mediaFiles(for: hike)
+        autoCover = quick.first?.lastPathComponent
+
+        let keepCurrent = mediaSort == .date && !files.isEmpty
+            && Set(files).isSubset(of: Set(quick))
+        if !keepCurrent { files = quick }
+
+        guard mediaSort == .date else { return }
+        reloadTask = Task {
+            let sorted = await store.sortedByDate(quick)
+            if !Task.isCancelled && sorted != files { files = sorted }
+        }
     }
 
     private func addMedia() {
@@ -428,6 +440,7 @@ struct ThumbnailView: View {
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .contentShape(Rectangle())
         .task(id: url) {
+            image = nil
             let req = QLThumbnailGenerator.Request(
                 fileAt: url, size: CGSize(width: 480, height: 480),
                 scale: NSScreen.main?.backingScaleFactor ?? 2,

@@ -241,10 +241,6 @@ struct HikeFormView: View {
             }
             field("Avec") { TextField("seul, avec …", text: $hike.companions) }
             if !companionSuggestions.isEmpty {
-                field("Marmottes") {
-                    Toggle("Observées pendant la randonnée", isOn: $hike.marmots)
-                        .toggleStyle(.switch)
-                }
                 field("") {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 6)],
                               alignment: .leading, spacing: 6) {
@@ -258,6 +254,10 @@ struct HikeFormView: View {
                         }
                     }
                 }
+            }
+            field("Marmottes") {
+                Toggle("Observées pendant la randonnée", isOn: $hike.marmots)
+                    .toggleStyle(.switch)
             }
         }
     }
@@ -441,7 +441,12 @@ struct HikeFormView: View {
     private var companionSuggestions: [String] {
         let all = store.hikes.map(\.companions).filter { !$0.isEmpty }
         let counts = Dictionary(grouping: all, by: { $0 }).mapValues { $0.count }
-        return counts.sorted { $0.value > $1.value }.prefix(6).map { $0.key }
+        return counts.sorted {
+            $0.value != $1.value
+                ? $0.value > $1.value
+                : $0.key.localizedStandardCompare($1.key) == .orderedAscending
+        }
+        .prefix(6).map { $0.key }
     }
     
     private func refreshMedia() {

@@ -20,7 +20,7 @@ func coordText(_ c: CLLocationCoordinate2D) -> String {
     String(format: "(%.6f, %.6f)", c.latitude, c.longitude)
 }
 
-func posixFormatter(_ format: String) -> DateFormatter {
+nonisolated func posixFormatter(_ format: String) -> DateFormatter {
     let f = DateFormatter()
     f.locale = Locale(identifier: "en_US_POSIX")
     f.dateFormat = format

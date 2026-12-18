@@ -235,8 +235,10 @@ struct MediaViewer: View {
         if items.isEmpty {
             index = nil
         } else {
-            index = min(current, items.count - 1)
-            loadCurrent()
+            let newIndex = min(current, items.count - 1)
+            let unchanged = (index == newIndex)
+            index = newIndex
+            if unchanged { loadCurrent() }
         }
     }
 }

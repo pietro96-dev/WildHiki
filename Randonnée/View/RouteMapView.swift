@@ -5,6 +5,7 @@ final class RouteAnnotation: MKPointAnnotation {
     enum Kind { case start, end, startEnd, km(Int), cursor }
     var kind: Kind = .start
     var isCursor: Bool { if case .cursor = kind { return true }; return false }
+    var isKm: Bool { if case .km = kind { return true }; return false }
 }
 
 struct RouteMapView: NSViewRepresentable {
@@ -24,10 +25,12 @@ struct RouteMapView: NSViewRepresentable {
 
     func updateNSView(_ map: MKMapView, context: Context) {
         let c = context.coordinator
-        let signature = "\(coordinates.count)-\(coordinates.first?.latitude ?? 0)-\(coordinates.last?.longitude ?? 0)-\(kmMarks.count)"
+        let signature = "\(coordinates.count)-\(coordinates.first?.latitude ?? 0)-\(coordinates.last?.longitude ?? 0)"
+        let marksSignature = kmMarks.map { String($0.km) }.joined(separator: ",")
 
         if c.signature != signature, coordinates.count > 1 {
             c.signature = signature
+            c.marksSignature = nil
             map.removeOverlays(map.overlays.filter { $0 is MKPolyline })
             map.removeAnnotations(map.annotations.filter { !(($0 as? RouteAnnotation)?.isCursor ?? false) })
 
@@ -47,14 +50,21 @@ struct RouteMapView: NSViewRepresentable {
                 let e = RouteAnnotation(); e.kind = .end; e.coordinate = last
                 e.title = "Arrivée"; pins.append(e)
             }
-            for m in kmMarks {
-                let a = RouteAnnotation(); a.kind = .km(m.km); a.coordinate = m.coord
-                a.title = "\(m.km) km"; pins.append(a)
-            }
             map.addAnnotations(pins)
 
             c.rect = line.boundingMapRect
             c.fit(map, animated: false)
+        }
+
+        if c.marksSignature != marksSignature {
+            c.marksSignature = marksSignature
+            map.removeAnnotations(map.annotations.filter { ($0 as? RouteAnnotation)?.isKm ?? false })
+            let marks: [RouteAnnotation] = kmMarks.map { m in
+                let a = RouteAnnotation(); a.kind = .km(m.km); a.coordinate = m.coord
+                a.title = "\(m.km) km"
+                return a
+            }
+            map.addAnnotations(marks)
         }
 
         if c.style != style { c.applyStyle(style, on: map) }
@@ -80,6 +90,7 @@ struct RouteMapView: NSViewRepresentable {
 
     final class Coordinator: NSObject, MKMapViewDelegate {
         var signature = ""
+        var marksSignature: String?
         var recenterValue = 0
         var rect = MKMapRect.null
         var style: RouteMapStyle?

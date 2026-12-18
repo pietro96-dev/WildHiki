@@ -186,10 +186,12 @@ final class HikeStore: ObservableObject {
         p.arguments = ["-x", "-k", zip.path, dest.path]
         let err = Pipe()
         p.standardError = err
+        p.standardOutput = FileHandle.nullDevice
         try p.run()
+        let errData = err.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
         guard p.terminationStatus == 0 else {
-            let msg = String(data: err.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+            let msg = String(data: errData, encoding: .utf8) ?? ""
             throw RestoreError(message: msg.isEmpty ? "Décompression impossible." : msg)
         }
     }
@@ -409,9 +411,10 @@ final class HikeStore: ObservableObject {
 
     func delete(_ hike: Hike, trashFiles: Bool) {
         if trashFiles {
-            let folder = folder(for: hike)
-            if FileManager.default.fileExists(atPath: folder.path) {
-                try? FileManager.default.trashItem(at: folder, resultingItemURL: nil)
+            let mediaFolder = folder(for: hike)
+            let folderShared = hikes.contains { $0.id != hike.id && folder(for: $0) == mediaFolder }
+            if !folderShared, FileManager.default.fileExists(atPath: mediaFolder.path) {
+                try? FileManager.default.trashItem(at: mediaFolder, resultingItemURL: nil)
             }
             let gpxShared = hikes.contains { $0.id != hike.id && $0.gpxFile == hike.gpxFile }
             if let gpx = gpxURL(for: hike), !gpxShared {
@@ -444,15 +447,28 @@ final class HikeStore: ObservableObject {
         case .name:
             return urls.sorted(by: byName)
         case .date:
-            let dated = urls.map { ($0, Self.captureDate(of: $0)) }
-            let known = dated.filter { $0.1 != .distantPast }
-                .sorted { $0.1 != $1.1 ? $0.1 < $1.1 : byName($0.0, $1.0) }
-                .map { $0.0 }
-            let unknown = dated.filter { $0.1 == .distantPast }
-                .map { $0.0 }
-                .sorted(by: byName)
-            return known + unknown
+            return Self.sortByDate(urls)
         }
+    }
+        
+    func sortedByDate(_ urls: [URL]) async -> [URL] {
+        await Task.detached(priority: .userInitiated) {
+            Self.sortByDate(urls)
+        }.value
+    }
+
+    nonisolated private static func sortByDate(_ urls: [URL]) -> [URL] {
+        func byName(_ a: URL, _ b: URL) -> Bool {
+            a.lastPathComponent.localizedStandardCompare(b.lastPathComponent) == .orderedAscending
+        }
+        let dated = urls.map { ($0, captureDate(of: $0)) }
+        let known = dated.filter { $0.1 != .distantPast }
+            .sorted { $0.1 != $1.1 ? $0.1 < $1.1 : byName($0.0, $1.0) }
+            .map { $0.0 }
+        let unknown = dated.filter { $0.1 == .distantPast }
+            .map { $0.0 }
+            .sorted(by: byName)
+        return known + unknown
     }
 
     func coverURL(for hike: Hike) -> URL? {
@@ -464,21 +480,47 @@ final class HikeStore: ObservableObject {
     }
 
     func importMedia(_ urls: [URL], into hike: Hike) {
-        let dest = folder(for: hike)
-        try? FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
+        let fm = FileManager.default
+        var files: [URL] = []
         for url in urls {
-            let target = dest.appendingPathComponent(url.lastPathComponent)
-            if !FileManager.default.fileExists(atPath: target.path) {
-                try? FileManager.default.copyItem(at: url, to: target)
+            var isDir: ObjCBool = false
+            if fm.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue {
+                files += (try? fm.contentsOfDirectory(at: url, includingPropertiesForKeys: nil,
+                                                      options: [.skipsHiddenFiles])) ?? []
+            } else {
+                files.append(url)
             }
         }
+
+        let dest = folder(for: hike)
+        try? fm.createDirectory(at: dest, withIntermediateDirectories: true)
+        for url in files {
+            let ext = url.pathExtension.lowercased()
+            guard imageExtensions.contains(ext) || videoExtensions.contains(ext) else { continue }
+            if url.deletingLastPathComponent().standardizedFileURL == dest.standardizedFileURL { continue }
+            try? fm.copyItem(at: url, to: uniqueURL(for: url.lastPathComponent, in: dest))
+        }
+    }
+    
+    private func uniqueURL(for name: String, in dir: URL) -> URL {
+        let fm = FileManager.default
+        let base = URL(fileURLWithPath: name).deletingPathExtension().lastPathComponent
+        let ext = URL(fileURLWithPath: name).pathExtension
+        var target = dir.appendingPathComponent(name)
+        var n = 2
+        while fm.fileExists(atPath: target.path) {
+            let newName = ext.isEmpty ? "\(base) \(n)" : "\(base) \(n).\(ext)"
+            target = dir.appendingPathComponent(newName)
+            n += 1
+        }
+        return target
     }
     
     func removeMedia(_ url: URL) {
         try? FileManager.default.trashItem(at: url, resultingItemURL: nil)
     }
 
-    static func captureDate(of url: URL) -> Date {
+    nonisolated static func captureDate(of url: URL) -> Date {
         if imageExtensions.contains(url.pathExtension.lowercased()),
            let src = CGImageSourceCreateWithURL(url as CFURL, nil),
            let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
