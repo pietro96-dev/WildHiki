@@ -1,4 +1,4 @@
-## [Non publié]
+## [1.1.0] - 2026-12-18
 
 ### Bugs corrigés
 - Formulaire : le bouton Marmottes n'apparaissait que si une randonnée avait déjà des accompagnants.
@@ -11,8 +11,10 @@
 - Visionneuse : après une suppression, la bande de miniatures n'affiche plus l'image d'un autre fichier.
 - Suppression d'une randonnée : le dossier de photos n'est plus mis à la corbeille s'il est utilisé par une autre randonnée.
 - Import de médias : un fichier portant le même nom qu'un fichier existant est ajouté sous un nom numéroté au lieu d'être ignoré.
+- Choix d'un fichier GPX : un GPX différent portant le même nom qu'un GPX existant est ajouté sous un nom numéroté au lieu d'être lié au mauvais tracé, et un échec de copie est signalé.
 
 ### Modifié
+- Aide : précisions sur les doublons et sur les dossiers partagés.
 - Cotation : liste, niveaux et couleurs regroupés dans `Cotation.swift` ; fonctions globales supprimées. `Cotation.basic` remplace les listes de niveaux écrites en dur.
 - Météo : déduction du temps et boutons rapides centralisés dans `Weather.swift`.
 - Formatage : nombres, dates, mois abrégés et coordonnées centralisés dans `Formatting.swift`. Le profil d'altitude, le bilan et la visionneuse l'utilisent.

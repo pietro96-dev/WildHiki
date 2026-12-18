@@ -1,6 +1,6 @@
 # Randonnée — Documentation technique
 
-*Document rédigé le 10 décembre 2026, pour la version 1.0 (build 1) de l'application.*
+*Document rédigé le 18 décembre 2026, pour la version 1.1.0 (build 1) de l'application.*
 
 > **Nom de l'application.** L'application s'appelle « Randonnée » (`Randonnée.xcodeproj`, `Randonnée.app`). Pour des raisons historiques, certains fichiers et dossiers gardent le préfixe « MesRandos » : `MesRandosApp.swift` et le dossier de données `~/Documents/MesRandos/`.
 
@@ -158,7 +158,7 @@ Dans `Hike.swift` :
 
 Dans `Formatting.swift` :
 
-- `appLocale` : (garde ton texte actuel, de « objet `Locale` » jusqu'à « dates ISO 8601) ».)
+- `appLocale` : objet `Locale` qui fixe le format des dates, des nombres et des noms de mois à l'écran. Il est construit à partir de la première langue des réglages du Mac (`Locale.preferredLanguages.first`), avec le français de Suisse (`fr_CH`) en repli. Il est appliqué à toutes les vues dans `MesRandosApp.swift` (`.environment(\.locale, appLocale)`) et passé explicitement aux formatages faits en code (`.formatted(… .locale(appLocale))`). Il n'affecte que l'affichage : les données de `randos.json` sont écrites dans un format neutre (point décimal, dates ISO 8601).
 - `numberText(_:maxDecimals:)` : nombre formaté avec `appLocale`, avec au plus N décimales (distances, dénivelés, bilan). Exceptions : la saisie dans `HikeFormView.swift` (`DecimalField.format` pour la distance et les dénivelés, et les champs heures et minutes), qui supprime les séparateurs de milliers.
 - `durationString(_:)`, `Date.longText`, `Date.shortText`, `Date.timeText`, `Date.shortDateTimeText`, `Date.monthShortText` (mois abrégé, utilisé par l'axe du bilan dans `StatsView.swift`) : formatage d'affichage, qui suit `appLocale`.
 - `metersText(_:)` (altitude arrondie à l'entier) et `coordText(_:)` (`(lat, lon)`, 6 décimales, point décimal).
@@ -169,7 +169,7 @@ Dans `Formatting.swift` :
 L'énumération `Cotation` centralise la liste des cotations CAS, le calcul du niveau et les couleurs :
 
 - `Cotation.all` : liste ordonnée des cotations proposées (`T1`, `T1/T2`, … `T6`).
-- `Cotation.basic` : niveaux simples (T1 à T6), déduits de all sans les cotations composées. Utilisée par le filtre de difficulté (`ContentView.swift`) et la répartition du bilan (`StatsView.swift`).
+- `Cotation.basic` : niveaux simples (T1 à T6), déduits de `Cotation.all` sans les cotations composées. Utilisés par le filtre de difficulté (`ContentView.swift`) et la répartition du bilan (`StatsView.swift`).
 - `Cotation.level(_:)` : dernier chiffre de la cotation (ex. `T3/T4` → `4`), `1` si la cotation est illisible.
 - `Cotation.color(for:)` et `Cotation.textColor(for:)` : couleurs SwiftUI à partir d'une cotation ; les variantes `forLevel:` partent d'un niveau.
 - `Cotation.nsColor(forLevel:)` : couleur AppKit.
@@ -197,7 +197,7 @@ Points importants :
 
 - Les sauvegardes JSON ne contiennent **que la liste** des randonnées. Les photos, vidéos et GPX ne sont sauvegardés que par l'export zip complet.
 - Les fichiers médias ne sont reliés à une randonnée que par le **nom** du dossier (`photoFolder`). Renommer un dossier à la main dans le Finder sans mettre à jour la fiche coupe le lien.
-- Un fichier GPX peut être partagé par plusieurs randonnées. À la suppression avec option « corbeille », le GPX n'est mis à la corbeille que s'il n'est utilisé par aucune autre fiche.
+- Un fichier GPX ou un dossier de médias peut être partagé par plusieurs randonnées. À la suppression avec option « corbeille », ils ne sont mis à la corbeille que s'ils ne sont utilisés par aucune autre fiche.
 
 Les noms des fichiers de sauvegarde, d'avant-restauration et de copie corrompue sont produits par `Date.fileDayText` et `Date.fileStampText` (voir 5.3) : ne pas changer leur format.
 
@@ -223,14 +223,16 @@ Les noms des fichiers de sauvegarde, d'avant-restauration et de copie corrompue 
 | Méthode | Description |
 |---|---|
 | `update(_:)` | Remplace une randonnée existante (par `id`). |
-| `delete(_:trashFiles:)` | Supprime la fiche ; avec `trashFiles`, met à la corbeille le dossier médias et le GPX (si non partagé). |
+| `delete(_:trashFiles:)` | Supprime la fiche ; avec `trashFiles`, met à la corbeille le dossier médias et le GPX, chacun seulement s'il n'est pas utilisé par une autre randonnée. |
 | `folder(for:)` | URL du dossier médias de la randonnée (`photoFolder` ou `Hike.suggestedFolder`). |
-| `mediaFiles(for:sort:)` | Liste des médias filtrés (`imageExtensions` / `videoExtensions`), triés par nom (`localizedStandardCompare`) ou par date de prise de vue (EXIF, sinon date du fichier ; les fichiers sans date en dernier). |
+| `mediaFiles(for:sort:)` | Liste des médias filtrés (`imageExtensions` / `videoExtensions`), triés par nom (`localizedStandardCompare`) ou par date de prise de vue (EXIF, sinon date du fichier ; les fichiers sans date en dernier). Le tri par date lit chaque fichier : depuis une vue, utiliser `sortedByDate(_:)`. |
+| `sortedByDate(_:)` | Version asynchrone du tri par date : la lecture des dates se fait hors du thread principal (`Task.detached`). |
 | `coverURL(for:)` | Couverture : `coverFile` si le fichier existe, sinon premier média par ordre de nom. |
-| `importMedia(_:into:)` | Copie des fichiers dans le dossier. **Ne remplace jamais** un fichier du même nom (il est ignoré). |
+| `importMedia(_:into:)` | Ouvre les dossiers (un niveau), ne garde que les photos et vidéos, et copie dans le dossier de la randonnée. Un fichier de même nom n'est jamais remplacé : il reçoit un numéro (`IMG_0001 2.jpg`). Un fichier déjà situé dans le dossier de destination est ignoré. Renvoie les URL réellement créées. |
 | `removeMedia(_:)` | Met un fichier à la corbeille (`trashItem`). |
-| `captureDate(of:)` (statique) | Date de prise de vue d'une image (EXIF `DateTimeOriginal`), sinon dates du fichier (`creationDate` puis `contentModificationDate`), ou `.distantPast`. |
-| `gpxURL(for:)`, `importGPX(_:)` | Accès au GPX et import (copie dans `GPX/`, ignore si le nom existe déjà). |
+| `captureDate(of:)` (statique, `nonisolated`) | Date de prise de vue d'une image (EXIF `DateTimeOriginal`), sinon dates du fichier (`creationDate` puis `contentModificationDate`), ou `.distantPast`. |
+| `gpxURL(for:)` | URL du fichier GPX de la randonnée, ou `nil` s'il n'existe pas. |
+| `importGPX(_:)` | Copie dans `GPX/` et renvoie le nom du fichier, ou `nil` si la copie échoue. Un fichier déjà dans `GPX/`, ou identique à un GPX du même nom, est réutilisé ; un GPX différent de même nom reçoit un numéro. |
 | `snapshotNow()` | Sauvegarde manuelle horodatée (`yyyy-MM-dd-HHmmss`) ; renvoie le message récapitulatif à afficher. |
 | `restoreSnapshot(_:)` | Restaure une sauvegarde JSON ; garde l'état précédent dans `randos.avant-restauration-….json`. |
 | `restoreLatestSnapshot()` | Idem avec la dernière sauvegarde valide non vide, depuis l'alerte de récupération (conserve le fichier corrompu sous `randos.corrompu-….json`). |
@@ -284,10 +286,10 @@ Logique de la liste :
 
 Formulaire en feuille de 560 × 720, découpé en cartes : GPX, Itinéraire, Effort, Conditions, Photos et sources, Remarque.
 
-- **Suggestion GPX** : `.task(id: hike.gpxFile)` charge le GPX en arrière-plan ; si ses valeurs diffèrent de celles saisies (`suggestionDiffers`), un encadré propose **Appliquer** (`applySuggestion`). Le dénivelé n'est repris que si le GPX contient des altitudes (`!s.profile.isEmpty`), et la durée uniquement si le GPX contient des horodatages.
+- **Suggestion GPX** : `.task(id: hike.gpxFile)` charge le GPX en arrière-plan ; si ses valeurs diffèrent de celles saisies (`suggestionDiffers`), un encadré propose **Appliquer** (`applySuggestion`). Le dénivelé n'est repris que si le GPX contient des altitudes (`!s.profile.isEmpty`), et la durée uniquement si le GPX contient des horodatages. Le choix du fichier passe par `store.importGPX(_:)`. Si la copie échoue, l'état `gpxNotice` affiche un message orange dans la carte GPX et le fichier de la randonnée n'est pas modifié.
 - **Avertissements** : `warnings` signale durée ou distance à zéro et date future pour une randonnée non « prévue » ; l'alerte permet d'enregistrer quand même.
 - **Conditions** : propose des boutons météo (`Weather.chips`, défini dans `Weather.swift`) qui ajoutent le mot séparé par « / ». Si des accompagnants existent déjà dans l'historique (`!companionSuggestions.isEmpty`), affiche les 6 plus fréquents. L'interrupteur **Marmottes** est affiché dans tous les cas, indépendamment de l'historique des accompagnants.
-- **Médias** : `mediaZone` (zone de dépôt acceptant fichiers et dossiers via `dropDestination(for: URL.self)`, bouton *Ajouter…*), vignettes `FormMediaThumb` (84 × 84), croix de retrait, étoile de couverture. L'état `addedURLs` mémorise les fichiers ajoutés dans la session ; l'état `toTrash` mémorise les fichiers existants retirés par l'utilisateur : ils sont filtrés de la grille par `refreshMedia`, un message orange en indique le nombre, et ils ne partent à la Corbeille que dans `save()`. Le dossier est fixé au premier ajout (nom proposé calculé à ce moment-là).
+- **Médias** : `mediaZone` (zone de dépôt acceptant fichiers et dossiers via `dropDestination(for: URL.self)`, bouton *Ajouter…*), vignettes `FormMediaThumb` (84 × 84), croix de retrait, étoile de couverture. L'ajout passe entièrement par `store.importMedia(_:into:)` : c'est lui qui ouvre les dossiers, ne garde que les photos et vidéos, et renomme les fichiers dont le nom existe déjà (`IMG_0001 2.jpg`). Le formulaire ne fait aucun tri lui-même ; si rien n'a été copié, il affiche « Aucune photo ou vidéo n'a été ajoutée ». L'état `addedURLs` mémorise les fichiers réellement copiés pendant la session, tels que les renvoie `importMedia` (noms numérotés compris) : annuler le formulaire retire exactement ceux-là. L'état `toTrash` mémorise les fichiers existants retirés par l'utilisateur : ils sont filtrés de la grille par `refreshMedia`, un message orange en indique le nombre, et ils ne partent à la Corbeille que dans `save()`. Le dossier est fixé au premier ajout (nom proposé calculé à ce moment-là).
 - **Composants annexes** : `DecimalField` (accepte point ou virgule), `EditTile`, `DateField` (calendrier graphique en popover), `FormMediaThumb`.
 - **Remarque** : `continueBullet` gère les listes à puces (« - » + espace devient « • », Entrée prolonge la liste, Entrée sur une puce vide la termine).
 - Les couleurs de cotation viennent de `Cotation.swift` (voir 5.4).
@@ -298,11 +300,11 @@ Fiche en lecture : en-tête (avec bouton *Marquer comme faite* si la sortie est 
 
 - Le GPX est chargé en tâche détachée dans `loadRoute()` (`.task(id: hike.gpxFile)`) ; il alimente la carte, le profil et les repères kilométriques.
 - L'état `hoverPoint` relie le profil et la carte : le point survolé dans le profil est transmis à `RouteMapView` (`highlight`).
-- La galerie recharge ses fichiers avec `reload()` à l'apparition, au changement de tri et quand la randonnée change (`.onChange(of: hike)`). `autoCover` mémorise la couverture automatique (premier fichier par ordre de nom) pour afficher l'étoile.
-- Glisser-déposer de fichiers sur la fiche : `importMedia` puis `reload`.
+- La galerie recharge ses fichiers avec `reload()` à l'apparition, au changement de tri et quand la randonnée change (`.onChange(of: hike)`). La liste triée par nom s'affiche tout de suite. Avec le tri par date, `reload()` lance en arrière-plan `store.sortedByDate(_:)`, car la lecture des dates EXIF est lente avec beaucoup de photos. La tâche est mémorisée dans `reloadTask` et annulée à chaque nouveau rechargement, pour qu'un résultat périmé n'écrase pas le bon. Si la grille affichée contient déjà des fichiers de la nouvelle liste, elle est gardée telle quelle pendant le calcul, et n'est remplacée que si l'ordre diffère : fermer la visionneuse ne réordonne donc pas la grille. `autoCover` mémorise la couverture automatique (premier fichier par ordre de nom) pour afficher l'étoile.
+- Glisser-déposer de fichiers sur la fiche : `importMedia` (dossiers ouverts, photos et vidéos seulement, doublons renumérotés) puis `reload`. Le bouton *Ajouter…* fait de même.
 - Clic sur une vignette : ouverture de `MediaViewer` en feuille (`viewerIndex`), avec rechargement à la fermeture.
 - Clic droit sur une vignette : définir ou retirer la couverture, mettre à la corbeille (`FileManager.default.trashItem`, en réinitialisant `coverFile` si c'était la couverture).
-- `ThumbnailView` génère les vignettes avec `QLThumbnailGenerator` (photos et vidéos, avec icône lecture superposée pour les vidéos) ; `StatTile` est la tuile d'une valeur (réutilisée par `StatsView`).
+- `ThumbnailView` génère les vignettes avec `QLThumbnailGenerator` (photos et vidéos, avec icône lecture superposée pour les vidéos). Elle remet `image` à `nil` chaque fois que l'URL change, pour ne jamais afficher la miniature d'un autre fichier (cas de la bande de miniatures de `MediaViewer` après une suppression). `StatTile` est la tuile d'une valeur (réutilisée par `StatsView`).
 - Boutons de la carte : recentrer, repères km (préférence `showKm`), départ dans Plans, itinéraire à pied jusqu'au départ.
 
 ### 8.5 `GlobalMapView.swift`
@@ -340,7 +342,7 @@ Carte globale : `GlobalMapSheet` (la feuille SwiftUI : en-tête, filtres, carte,
 - **Vidéos** : un `AVPlayer` est créé et démarre automatiquement ; il est mis en pause quand on change de média ou qu'on ferme.
 - **Navigation** : flèches gauche et droite (circulaire), clic sur une miniature de la bande du bas (`ThumbnailView`, 56 px), compteur et nom du fichier en haut. La date de prise de vue (`HikeStore.captureDate(of:)`) est affichée avec `shortDateTimeText`, seulement si elle est connue.
 - **Raccourcis** : ← et → pour naviguer, ⌘⌫ pour mettre à la corbeille, Échap pour fermer.
-- **Suppression** : après confirmation, le fichier est mis à la corbeille et retiré de la liste locale ; la visionneuse passe au suivant, ou se ferme s'il n'y en a plus. Si le fichier supprimé était la couverture, `coverURL(for:)` revient à la première image, car il vérifie que le fichier existe.
+- **Suppression** : après confirmation, le fichier est mis à la corbeille et retiré de la liste locale ; la visionneuse passe au suivant, ou se ferme s'il n'y en a plus. Si le fichier supprimé était la couverture, `coverURL(for:)` revient à la première image, car il vérifie que le fichier existe. Le chargement du média affiché est déclenché une seule fois : `deleteCurrent` n'appelle `loadCurrent()` à la main que si l'index ne change pas (suppression d'un média qui n'est pas le dernier) ; quand l'index change (suppression du dernier), `onChange(of: index)` s'en charge. Un double appel recréerait le lecteur et relancerait les vidéos.
 - `DeleteButton` (défini dans ce fichier) est le bouton rond rouge de suppression, avec effet de survol.
 
 #### `StatsView.swift`
@@ -361,7 +363,7 @@ Carte globale : `GlobalMapSheet` (la feuille SwiftUI : en-tête, filtres, carte,
 - **Entrées** : la liste de coordonnées du tracé, les repères kilométriques (`[KmMark]`), le style de carte, un compteur `recenter` (chaque incrément recentre la carte) et `highlight`, la coordonnée du point survolé dans le profil (ou `nil`).
 - **Tracé** : une `MKPolyline` rouge de 3 pt, au niveau `.aboveLabels`.
 - **Épingles** (`RouteAnnotation`, avec `Kind` : `start`, `end`, `startEnd`, `km(Int)`, `cursor`) : si le départ et l'arrivée sont à moins de 100 m, une seule épingle verte « Départ et arrivée » ; sinon une épingle verte pour le départ et une rouge pour l'arrivée. Les repères kilométriques sont des images dessinées à la volée (`kmImage`, mises en cache dans un dictionnaire statique). Le curseur est un point bleu bordé de blanc, créé, déplacé ou retiré selon `highlight`.
-- **Mise à jour** : le tracé et les épingles ne sont reconstruits que si la « signature » (nombre de points, première latitude, dernière longitude, nombre de repères) change. La fiche étant recréée par randonnée (`.id(hike.id)`), cela suffit.
+- **Mise à jour** : le tracé et les épingles de départ et d'arrivée ne sont reconstruits (avec recadrage de la carte) que si la « signature » du tracé change : nombre de points, première latitude, dernière longitude. Les repères kilométriques ont leur propre signature (`marksSignature`, la liste de leurs valeurs) : ils sont ajoutés ou retirés seuls, donc les afficher ou les masquer ne touche ni au tracé ni au zoom. Quand le tracé change, `marksSignature` est remis à `nil` pour que les repères de l'ancien tracé soient remplacés. La fiche étant recréée pour chaque randonnée (`.id(hike.id)`), la signature du tracé suffit à détecter les changements.
 - **Cadrage** : `fit` ajuste la carte au tracé avec des marges (haut 40, gauche 30, bas 30, droite 50), à l'ouverture et sur demande.
 - **Fonds de carte** (définis dans `RouteMapStyle.swift`, partagés avec la carte globale) : le style retire puis rajoute les couches de tuiles. Les couches swisstopo sont des tuiles WMTS (zoom maximal 18). `.plan` n'ajoute rien (plan Apple), `.swisstopo` remplace le fond par la carte nationale en couleur, `.sentiers` utilise la carte grise avec les sentiers de randonnée par-dessus.
 
@@ -422,7 +424,7 @@ Le projet utilise l'isolation par défaut sur le thread principal. Règles appli
 
 - `HikeStore` et `HikePDF` sont `@MainActor`. Tout accès aux données publiées se fait depuis le thread principal.
 - Les travaux lourds s'exécutent dans `Task.detached` : lecture des GPX, création de vignettes dans le formulaire (`FormMediaThumb`), décompression d'un zip (`unzip`), scan de GPX à la reconstitution (`scanGPX`). La carte globale passe par l'acteur `TrackCache`.
-- Ce qui est appelé depuis ces tâches doit être `nonisolated` : les types et méthodes de `GPX.swift`, `Cotation.level`, `GPXInfo`, les constantes `imageExtensions` / `videoExtensions`, les fonctions statiques `unzip`, `scanGPX`, `makeZip`, `fetchTile`, `makeThumb`.
+- Ce qui est appelé depuis ces tâches doit être `nonisolated` : les types et méthodes de `GPX.swift`, `Cotation.level`, `GPXInfo`, les constantes `imageExtensions` / `videoExtensions`, les fonctions statiques `unzip`, `scanGPX`, `makeZip`, `fetchTile`, `makeThumb`, `captureDate`, `sortByDate` et `posixFormatter`.
 - Symptôme typique d'un oubli : l'avertissement « Main actor-isolated … can not be referenced from a nonisolated context ». La correction est d'ajouter `nonisolated` à la déclaration concernée.
 
 ## 12. Services externes et attributions
@@ -487,7 +489,7 @@ S'inspirer de `exportPDF` dans `ContentView` : panneau `NSSavePanel`, tâche asy
 
 ## 15. Build et distribution
 
-- **Configuration** : *General* : version 1.0, build 1, App Icon `AppIcon`. *Info* : `Localizations` contient le français (pour que les fenêtres système, comme le panneau d'enregistrement, s'affichent en français). Catégorie d'application : Voyage.
+- **Configuration** : *General* : version 1.1.0, build 1, App Icon `AppIcon`. *Info* : `Localizations` contient le français (pour que les fenêtres système, comme le panneau d'enregistrement, s'affichent en français). Catégorie d'application : Voyage.
 - **Signature** : « Sign to Run Locally » (signature ad hoc). Il n'y a pas de compte Apple Developer payant, donc **pas de notarisation**.
 - **Architectures** : *Standard Architectures* (Apple Silicon et Intel), *Build Active Architecture Only* à `No` en Release.
 - **Fabrication** : *Product > Archive*. L'assistant *Distribute App* propose « Direct Distribution » (qui exige un compte payant) ; la méthode utilisable est *Custom > Copy App*, ou bien copier l'app depuis l'archive (clic droit sur le `.xcarchive` > *Afficher le contenu du paquet* > `Products/Applications`).
@@ -509,6 +511,9 @@ S'inspirer de `exportPDF` dans `ContentView` : panneau `NSSavePanel`, tâche asy
 10. Corrompre volontairement une **copie** de `randos.json` : l'alerte de récupération doit apparaître et rien ne doit être écrasé.
 11. Vérifier le mode sombre, le menu Aide et le titre de la fenêtre d'aide (qui doivent afficher « Aide pour l'app Randonnée ») et les raccourcis (⌘N, ⌘F, ⌘E, ⌘⌫, ⌘?).
 12. Installer l'app sur un second compte macOS et lancer le premier démarrage.
+13. Déposer sur la fiche un dossier contenant des photos et un PDF : seules les photos sont ajoutées. Déposer deux fois la même photo : la seconde est numérotée.
+14. Avec le tri par date et beaucoup de photos : l'interface reste fluide, et fermer la visionneuse ne réordonne pas la grille.
+15. Masquer puis afficher les repères kilométriques après un zoom : la carte ne bouge pas.
 
 ## Annexe : glossaire
 
