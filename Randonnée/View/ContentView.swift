@@ -602,8 +602,8 @@ struct CoverView: View {
             Text(hike.difficulty)
                 .font(.system(size: 9, weight: .bold))
                 .padding(.horizontal, 5).padding(.vertical, 2)
-                .background(difficultyColor(for: hike.difficulty), in: Capsule())
-                .foregroundStyle(difficultyTextColor(for: hike.difficulty))
+                .background(Cotation.color(for: hike.difficulty), in: Capsule())
+                .foregroundStyle(Cotation.textColor(for: hike.difficulty))
                 .padding(3)
         }
     }

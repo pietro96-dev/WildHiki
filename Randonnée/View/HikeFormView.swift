@@ -205,13 +205,13 @@ struct HikeFormView: View {
                 Image(systemName: "chevron.up.chevron.down").font(.caption)
             }
             .padding(.horizontal, 12).padding(.vertical, 4)
-            .background(difficultyColor(for: hike.difficulty), in: Capsule())
-            .foregroundStyle(difficultyTextColor(for: hike.difficulty))
+            .background(Cotation.color(for: hike.difficulty), in: Capsule())
+            .foregroundStyle(Cotation.textColor(for: hike.difficulty))
         }
         .buttonStyle(.plain)
         .popover(isPresented: $showDifficultyPicker, arrowEdge: .bottom) {
             VStack(spacing: 6) {
-                ForEach(difficulties, id: \.self) { d in
+                ForEach(Cotation.all, id: \.self) { d in
                     Button {
                         hike.difficulty = d
                         showDifficultyPicker = false
@@ -219,8 +219,8 @@ struct HikeFormView: View {
                         Text(d).font(.headline)
                             .frame(width: 80)
                             .padding(.vertical, 4)
-                            .background(difficultyColor(for: d), in: Capsule())
-                            .foregroundStyle(difficultyTextColor(for: d))
+                            .background(Cotation.color(for: d), in: Capsule())
+                            .foregroundStyle(Cotation.textColor(for: d))
                     }
                     .buttonStyle(.plain)
                 }

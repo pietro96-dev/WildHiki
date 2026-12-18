@@ -2,9 +2,14 @@ import SwiftUI
 import AppKit
 
 enum Cotation {
+    nonisolated static let all = ["T1", "T1/T2", "T2", "T2/T3", "T3",
+                                  "T3/T4", "T4", "T4/T5", "T5", "T6"]
+
     nonisolated static func level(_ difficulty: String) -> Int {
-        difficulty.split(separator: "/").last
-            .flatMap { $0.dropFirst().first?.wholeNumberValue } ?? 1
+        guard let last = difficulty.split(separator: "/").last,
+              let digit = last.dropFirst().first?.wholeNumberValue
+        else { return 1 }
+        return digit
     }
 
     nonisolated private static func rgb(forLevel level: Int) -> (r: Double, g: Double, b: Double) {
@@ -28,16 +33,12 @@ enum Cotation {
     static func textColor(forLevel level: Int) -> Color {
         level == 1 ? Color.black.opacity(0.8) : .white
     }
-}
 
-func difficultyColor(for difficulty: String) -> Color {
-    Cotation.color(forLevel: Cotation.level(difficulty))
-}
+    static func color(for difficulty: String) -> Color {
+        color(forLevel: level(difficulty))
+    }
 
-func difficultyTextColor(for difficulty: String) -> Color {
-    Cotation.textColor(forLevel: Cotation.level(difficulty))
-}
-
-func cotationNSColor(_ level: Int) -> NSColor {
-    Cotation.nsColor(forLevel: level)
+    static func textColor(for difficulty: String) -> Color {
+        textColor(forLevel: level(difficulty))
+    }
 }

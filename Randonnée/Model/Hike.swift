@@ -2,7 +2,6 @@ import Foundation
 
 let appLocale = Locale(identifier: Locale.preferredLanguages.first ?? "fr_CH")
 
-let difficulties = ["T1", "T1/T2", "T2", "T2/T3", "T3", "T3/T4", "T4", "T4/T5", "T5", "T6"]
 nonisolated let videoExtensions: Set<String> = ["mp4", "mov", "m4v"]
 nonisolated let imageExtensions: Set<String> = ["jpg", "jpeg", "png", "heic", "heif", "gif", "tiff", "webp"]
 

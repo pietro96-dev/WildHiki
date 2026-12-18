@@ -55,7 +55,7 @@ Randonnée (projet Xcode, cible « Randonnée »)
 ├── Assets.xcassets                  Icône (AppIcon)
 ├── Randonne-e-Info.plist            Réglages Info de l'application
 ├── Model/
-│   ├── Models.swift                 Hike, constantes globales, extensions de formatage
+│   ├── Hike.swift                   Hike, constantes globales, extensions de formatage
 │   ├── Cotation.swift               Cotation CAS : niveaux et couleurs (SwiftUI et AppKit)
 │   └── GPX.swift                    Lecture des GPX et calculs (distance, profil, dénivelés)
 ├── Data/
@@ -128,7 +128,7 @@ flowchart TD
 | `name` | `String` | Nom / sommet. Obligatoire dans le formulaire. |
 | `canton` | `String` | Un ou plusieurs cantons séparés par « / » (`cantons` les découpe). |
 | `start`, `end` | `String` | Coordonnées au format `(lat, lon)`, 6 décimales, point décimal, telles que produites par `coordText`. L'analyse de la carte globale accepte aussi `lat, lon` sans parenthèses. Si `start` et `end` sont égaux, la fiche affiche « Départ et arrivée ». |
-| `difficulty` | `String` | Cotation CAS, valeur de `difficulties` (ex. `T3/T4`). |
+| `difficulty` | `String` | Cotation CAS, valeur de `Cotation.all` (ex. `T3/T4`). |
 | `distanceKm` | `Double` | Distance en km. |
 | `ascent`, `descent` | `Double` | Dénivelés en mètres. |
 | `durationMinutes` | `Int` | Durée totale en minutes. |
@@ -148,18 +148,22 @@ Propriétés calculées utiles : `durationText`, `cantons`, `topLevel` (niveau n
 
 `Hike` implémente `init(from:)` à la main avec `decodeIfPresent(...) ?? valeurParDéfaut` pour **chaque** champ. Conséquence : ajouter un champ ne casse jamais la lecture d'un ancien `randos.json` ; il reçoit simplement sa valeur par défaut. C'est la règle à respecter pour toute évolution (voir la recette 14.1).
 
-### 5.3 Constantes et fonctions globales (`Models.swift`)
+### 5.3 Constantes et fonctions globales (`Hike.swift`)
 
 - `appLocale` : objet `Locale` qui fixe le format des dates, des nombres et des noms de mois à l'écran. Il est construit à partir de la première langue des réglages du Mac (`Locale.preferredLanguages.first`), avec le français de Suisse (`fr_CH`) en repli. Il est appliqué à toutes les vues dans `MesRandosApp.swift` (`.environment(\.locale, appLocale)`) et passé explicitement aux formatages faits en code (`.formatted(... .locale(appLocale))`). Il n'affecte que l'affichage : les données de `randos.json` sont écrites dans un format neutre (point décimal, dates ISO 8601).
-- `difficulties` : liste ordonnée des cotations proposées (`T1`, `T1/T2`, … `T6`).
 - `videoExtensions`, `imageExtensions` : extensions de fichiers reconnues comme médias. Elles sont déclarées `nonisolated` pour pouvoir être lues hors du thread principal.
 - `durationString(_:)`, `Date.longText`, `Date.shortText` : formatage français.
 
 ### 5.4 Cotation et couleurs (`Cotation.swift`)
 
-L'énumération `Cotation` (et les fonctions globales associées `difficultyColor(for:)`, `difficultyTextColor(for:)`, `cotationNSColor(_:)`) centralise la logique des niveaux CAS et leurs couleurs :
+### 5.4 Cotation et couleurs (`Cotation.swift`)
 
-- `Cotation.level(_:)` extrait le dernier chiffre de la cotation (ex. `T3/T4` → `4`, défaut `1`).
+L'énumération `Cotation` centralise la liste des cotations CAS, le calcul du niveau et les couleurs :
+
+- `Cotation.all` : liste ordonnée des cotations proposées (`T1`, `T1/T2`, … `T6`).
+- `Cotation.level(_:)` : dernier chiffre de la cotation (ex. `T3/T4` → `4`), `1` si la cotation est illisible.
+- `Cotation.color(for:)` et `Cotation.textColor(for:)` : couleurs SwiftUI à partir d'une cotation ; les variantes `forLevel:` partent d'un niveau.
+- `Cotation.nsColor(forLevel:)` : couleur AppKit.
 - Couleurs : **jaune** (`(0.98, 0.80, 0.10)`) pour T1 (texte noir à 80 % d'opacité), **rouge** (`(0.88, 0.15, 0.15)`) pour T2 et T3 (texte blanc), **bleu** (`(0.10, 0.35, 0.80)`) pour T4 et plus (texte blanc).
 - Fournit les représentations `Color` (SwiftUI) et `NSColor` (AppKit).
 
@@ -432,8 +436,8 @@ Le projet utilise l'isolation par défaut sur le thread principal. Règles appli
 
 ### 14.1 Ajouter un champ à une randonnée
 
-1. `Models.swift` : ajouter la propriété avec une valeur par défaut dans `struct Hike`.
-2. `Models.swift` : ajouter la ligne `monChamp = try c.decodeIfPresent(Type.self, forKey: .monChamp) ?? valeurParDéfaut` dans `init(from:)`. Ne jamais oublier cette ligne : c'est elle qui protège les anciens fichiers.
+1. `Hike.swift` : ajouter la propriété avec une valeur par défaut dans `struct Hike`.
+2. `Hike.swift` : ajouter la ligne `monChamp = try c.decodeIfPresent(Type.self, forKey: .monChamp) ?? valeurParDéfaut` dans `init(from:)`. Ne jamais oublier cette ligne : c'est elle qui protège les anciens fichiers.
 3. `HikeFormView.swift` : ajouter le contrôle dans la carte adaptée.
 4. `HikeDetailView.swift` (et, si utile, `HikePDF.swift`, `StatsView.swift`) : afficher la valeur.
 5. Mettre à jour `HelpView.swift`.
@@ -453,7 +457,7 @@ Créer une vue SwiftUI de 595 × 842 pt (voir `PDFPhotosPage` comme modèle), pu
 
 ### 14.5 Changer une cotation ou une couleur
 
-La liste est `difficulties` (`Models.swift`). Les couleurs sont dans `Cotation.swift`.
+La liste est `Cotation.all` (`Cotation.swift`). Les couleurs sont dans le même fichier. 
 
 ### 14.6 Modifier le rayon de regroupement des départs
 

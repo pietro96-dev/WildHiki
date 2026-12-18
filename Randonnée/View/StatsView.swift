@@ -151,11 +151,11 @@ struct StatsView: View {
                         .font(.caption.bold())
                         .frame(width: 36)
                         .padding(.vertical, 3)
-                        .background(difficultyColor(for: l.label), in: Capsule())
-                        .foregroundStyle(difficultyTextColor(for: l.label))
+                        .background(Cotation.color(for: l.label), in: Capsule())
+                        .foregroundStyle(Cotation.textColor(for: l.label))
                     GeometryReader { geo in
                         RoundedRectangle(cornerRadius: 4)
-                            .fill(difficultyColor(for: l.label).opacity(l.count > 0 ? 1 : 0.15))
+                            .fill(Cotation.color(for: l.label).opacity(l.count > 0 ? 1 : 0.15))
                             .frame(width: max(4, geo.size.width * CGFloat(l.count) / CGFloat(maxCount)))
                     }
                     .frame(height: 14)

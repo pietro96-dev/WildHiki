@@ -116,7 +116,7 @@ struct GlobalMapView: NSViewRepresentable {
             if let tile = overlay as? MKTileOverlay { return MKTileOverlayRenderer(tileOverlay: tile) }
             guard let line = overlay as? HikePolyline else { return MKOverlayRenderer(overlay: overlay) }
             let r = MKPolylineRenderer(polyline: line)
-            r.strokeColor = cotationNSColor(line.level).withAlphaComponent(0.9)
+            r.strokeColor = Cotation.nsColor(forLevel: line.level).withAlphaComponent(0.9)
             r.lineWidth = 3
             if line.planned { r.lineDashPattern = [6, 5] }
             return r
@@ -134,7 +134,7 @@ struct GlobalMapView: NSViewRepresentable {
                 v.glyphImage = nil
                 v.glyphText = "\(a.hikeIDs.count)"
             } else {
-                v.markerTintColor = cotationNSColor(a.level)
+                v.markerTintColor = Cotation.nsColor(forLevel: a.level)
                 v.glyphText = nil
                 v.glyphImage = NSImage(systemSymbolName: "figure.walk", accessibilityDescription: nil)
             }
@@ -289,8 +289,8 @@ struct GlobalMapSheet: View {
                         Text(h.difficulty)
                             .font(.caption.bold())
                             .padding(.horizontal, 8).padding(.vertical, 2)
-                            .background(difficultyColor(for: h.difficulty), in: Capsule())
-                            .foregroundStyle(difficultyTextColor(for: h.difficulty))
+                            .background(Cotation.color(for: h.difficulty), in: Capsule())
+                            .foregroundStyle(Cotation.textColor(for: h.difficulty))
                         VStack(alignment: .leading, spacing: 1) {
                             Text(h.name).lineLimit(1)
                             Text("\(h.date.shortText) · \(h.distanceText) · \(h.ascentText)")

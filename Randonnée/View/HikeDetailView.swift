@@ -339,8 +339,8 @@ struct HikeDetailView: View {
                 Text(hike.difficulty)
                     .font(.headline)
                     .padding(.horizontal, 12).padding(.vertical, 4)
-                    .background(difficultyColor(for: hike.difficulty), in: Capsule())
-                    .foregroundStyle(difficultyTextColor(for: hike.difficulty))
+                    .background(Cotation.color(for: hike.difficulty), in: Capsule())
+                    .foregroundStyle(Cotation.textColor(for: hike.difficulty))
                 Text("Échelle CAS").font(.caption).foregroundStyle(.secondary)
             }
 
