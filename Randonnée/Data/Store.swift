@@ -479,7 +479,8 @@ final class HikeStore: ObservableObject {
         return mediaFiles(for: hike).first
     }
 
-    func importMedia(_ urls: [URL], into hike: Hike) {
+    @discardableResult
+    func importMedia(_ urls: [URL], into hike: Hike) -> [URL] {
         let fm = FileManager.default
         var files: [URL] = []
         for url in urls {
@@ -494,12 +495,15 @@ final class HikeStore: ObservableObject {
 
         let dest = folder(for: hike)
         try? fm.createDirectory(at: dest, withIntermediateDirectories: true)
+        var copied: [URL] = []
         for url in files {
             let ext = url.pathExtension.lowercased()
             guard imageExtensions.contains(ext) || videoExtensions.contains(ext) else { continue }
             if url.deletingLastPathComponent().standardizedFileURL == dest.standardizedFileURL { continue }
-            try? fm.copyItem(at: url, to: uniqueURL(for: url.lastPathComponent, in: dest))
+            let target = uniqueURL(for: url.lastPathComponent, in: dest)
+            if (try? fm.copyItem(at: url, to: target)) != nil { copied.append(target) }
         }
+        return copied
     }
     
     private func uniqueURL(for name: String, in dir: URL) -> URL {
@@ -541,12 +545,18 @@ final class HikeStore: ObservableObject {
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
-    func importGPX(_ url: URL) -> String {
-        let target = gpxRoot.appendingPathComponent(url.lastPathComponent)
-        if !FileManager.default.fileExists(atPath: target.path) {
-            try? FileManager.default.copyItem(at: url, to: target)
+    func importGPX(_ url: URL) -> String? {
+        let fm = FileManager.default
+        if url.deletingLastPathComponent().standardizedFileURL == gpxRoot.standardizedFileURL {
+            return url.lastPathComponent
         }
-        return url.lastPathComponent
+        let same = gpxRoot.appendingPathComponent(url.lastPathComponent)
+        if fm.fileExists(atPath: same.path), fm.contentsEqual(atPath: same.path, andPath: url.path) {
+            return same.lastPathComponent
+        }
+        let target = uniqueURL(for: url.lastPathComponent, in: gpxRoot)
+        do { try fm.copyItem(at: url, to: target) } catch { return nil }
+        return target.lastPathComponent
     }
 
     // MARK: Sauvegarde

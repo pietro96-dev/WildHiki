@@ -91,7 +91,7 @@ struct HelpView: View {
             HelpBullet("**Remarque** : tape « - » puis espace (ou clique sur **Liste à puces**) pour créer une liste. Entrée continue la liste, Entrée sur une puce vide la termine.")
             HelpText("**Photos et vidéos**")
             HelpBullet("Le champ **Dossier photos** contient seulement le nom du dossier, pas un chemin. Il est créé dans MesRandos/Medias. Laisse-le vide pour utiliser le nom proposé.")
-            HelpBullet("Sous le champ, glisse tes photos, tes vidéos ou un dossier entier dans la zone en pointillés, ou clique sur **Ajouter…**. Les fichiers sont copiés dans le dossier de la randonnée. Renseigne d'abord le nom de la randonnée.")
+            HelpBullet("Sous le champ, glisse tes photos, tes vidéos ou un dossier entier dans la zone en pointillés, ou clique sur **Ajouter…**. Les fichiers sont copiés dans le dossier de la randonnée ; si un fichier du même nom existe déjà, la copie reçoit un numéro au lieu de le remplacer. Renseigne d'abord le nom de la randonnée.")
             HelpBullet("La **croix** sur une vignette retire le fichier de la grille. Il ne part à la Corbeille que quand tu cliques sur **Enregistrer** : avec **Annuler**, il reste en place. L'**étoile** choisit la photo de couverture, utilisée dans la liste et dans le PDF. Un second clic sur l'étoile revient à la couverture automatique.")
             HelpBullet("**Annuler** met à la corbeille les fichiers que tu viens d'ajouter pendant cette session.")
             HelpText("Avant d'enregistrer, l'app te prévient si une randonnée faite a une durée ou une distance à zéro, ou si sa date est dans le futur. Tu peux enregistrer quand même.")
@@ -111,14 +111,13 @@ struct HelpView: View {
         }
     }
     
-    
     private var listPage: some View {
         HelpPage(title: "Liste, recherche et filtres", icon: "list.bullet") {
             HelpBullet("La liste regroupe les randonnées par année, avec les randonnées prévues en haut.")
             HelpBullet("**Rechercher** (⌘F) cherche dans le nom et le canton.")
             HelpBullet("Le menu **Trier et filtrer** change l'ordre (date, distance, dénivelé, durée, nom) et filtre par statut, difficulté et canton. L'icône est pleine quand un filtre est actif. **Réinitialiser les filtres** les enlève tous.")
             HelpBullet("Le compteur « 12 / 40 » indique combien de randonnées sont affichées sur le total.")
-            HelpBullet("**Supprimer** (⌘⌫) demande confirmation et te laisse choisir de garder ou de mettre à la corbeille les photos, vidéos et GPX.")
+            HelpBullet("**Supprimer** (⌘⌫) demande confirmation et te laisse choisir de garder ou de mettre à la corbeille les photos, vidéos et GPX. Un dossier de photos ou un GPX utilisé aussi par une autre randonnée est toujours conservé.")
         }
     }
 

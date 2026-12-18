@@ -16,6 +16,7 @@ struct HikeFormView: View {
     @State private var toTrash: [URL] = []
     @State private var dropTargeted = false
     @State private var mediaNotice: String?
+    @State private var gpxNotice: String?
 
     private var hours: Binding<Int> {
         Binding(get: { hike.durationMinutes / 60 },
@@ -109,6 +110,9 @@ struct HikeFormView: View {
             if hike.gpxFile.isEmpty {
                 Text("Choisis un GPX pour remplir en un clic le départ, l'arrivée, la distance, le dénivelé et la durée.")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            if let n = gpxNotice {
+                Text(n).font(.caption).foregroundStyle(.orange)
             }
             if suggestionDiffers, let s = suggestion { suggestionBanner(s) }
         }
@@ -468,41 +472,9 @@ struct HikeFormView: View {
         if hike.photoFolder.isEmpty {
             hike.photoFolder = Hike.suggestedFolder(date: hike.date, name: hike.name)
         }
-        let fm = FileManager.default
-        var files: [URL] = []
-        for u in urls {
-            var isDir: ObjCBool = false
-            if fm.fileExists(atPath: u.path, isDirectory: &isDir), isDir.boolValue {
-                files += (try? fm.contentsOfDirectory(at: u, includingPropertiesForKeys: nil,
-                                                      options: [.skipsHiddenFiles])) ?? []
-            } else {
-                files.append(u)
-            }
-        }
-        files = files.filter {
-            let e = $0.pathExtension.lowercased()
-            return imageExtensions.contains(e) || videoExtensions.contains(e)
-        }
-
-        let dest = store.folder(for: hike)
-        var fresh: [URL] = []
-        var seen = Set<String>()
-        var skipped = 0
-        for f in files {
-            let name = f.lastPathComponent
-            let target = dest.appendingPathComponent(name)
-            if fm.fileExists(atPath: target.path) || seen.contains(name) {
-                skipped += 1
-            } else {
-                seen.insert(name)
-                fresh.append(f)
-                addedURLs.append(target)
-            }
-        }
-        store.importMedia(fresh, into: hike)
-        mediaNotice = skipped > 0
-            ? "\(skipped) fichier(s) ignoré(s) : un fichier du même nom existe déjà."
-            : nil
+        let copied = store.importMedia(urls, into: hike)
+        addedURLs += copied
+        mediaNotice = copied.isEmpty ? "Aucune photo ou vidéo n'a été ajoutée." : nil
         refreshMedia()
     }
 
@@ -586,7 +558,12 @@ struct HikeFormView: View {
             panel.allowedContentTypes = [gpx]
         }
         if panel.runModal() == .OK, let url = panel.url {
-            hike.gpxFile = store.importGPX(url)
+            if let name = store.importGPX(url) {
+                hike.gpxFile = name
+                gpxNotice = nil
+            } else {
+                gpxNotice = "Impossible de copier ce fichier GPX."
+            }
         }
     }
 
