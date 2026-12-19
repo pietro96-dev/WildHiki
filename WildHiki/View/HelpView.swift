@@ -70,7 +70,7 @@ struct HelpView: View {
 
     private var startPage: some View {
         HelpPage(title: "Premiers pas", icon: "flag") {
-            HelpText("Randonnée est ton carnet de randonnées : chaque randonnée a une fiche avec ses chiffres, sa carte, son profil d'altitude, ses photos et ses remarques. Tout est enregistré automatiquement sur ton Mac, dans **Documents/MesRandos**.")
+            HelpText("WildHiki est ton carnet de randonnées : chaque randonnée a une fiche avec ses chiffres, sa carte, son profil d'altitude, ses photos et ses remarques. Tout est enregistré automatiquement sur ton Mac, dans **Documents/MesRandos**.")
             HelpStep(1, "Clique sur **Nouvelle randonnée** en haut de la fenêtre (ou ⌘N).")
             HelpStep(2, "Si tu as le fichier GPX, choisis-le : l'app propose de remplir le départ, l'arrivée, la distance, les dénivelés et la durée en un clic (bouton **Appliquer**).")
             HelpStep(3, "Donne un nom à la randonnée. C'est la seule information obligatoire.")

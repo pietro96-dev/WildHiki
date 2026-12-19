@@ -487,7 +487,7 @@ struct ContentView: View {
         panel.allowedContentTypes = [.zip]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
-        panel.message = "Choisis une sauvegarde complète de MesRandos (.zip)"
+        panel.message = "Choisis une sauvegarde complète de WildHiki (.zip)"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task {
             do {

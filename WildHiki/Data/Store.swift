@@ -50,6 +50,7 @@ final class HikeStore: ObservableObject {
     @Published private(set) var savingBlocked = false
     @Published private(set) var snapshots: [SnapshotInfo] = []
 
+    // Nom historique conservé volontairement : changer ce nom ferait perdre l'accès aux données existantes.
     let root: URL = FileManager.default
         .urls(for: .documentDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("MesRandos")
@@ -210,7 +211,7 @@ final class HikeStore: ObservableObject {
     func prepareZipRestore(_ zip: URL) async throws -> ZipRestorePlan {
         let fm = FileManager.default
         let tmp = fm.temporaryDirectory
-            .appendingPathComponent("MesRandos-restore-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("WildHiki-restore-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
         do {
             try await Task.detached(priority: .userInitiated) {
@@ -218,7 +219,7 @@ final class HikeStore: ObservableObject {
             }.value
 
             guard let content = Self.findContentRoot(in: tmp) else {
-                throw RestoreError(message: "Ce zip ne contient pas de fichier randos.json : ce n'est pas une sauvegarde complète de MesRandos.")
+                throw RestoreError(message: "Ce zip ne contient pas de fichier randos.json : ce n'est pas une sauvegarde complète de WildHiki.")
             }
             guard let data = try? Data(contentsOf: content.appendingPathComponent("randos.json")),
                   let h = Self.decode(data) else {

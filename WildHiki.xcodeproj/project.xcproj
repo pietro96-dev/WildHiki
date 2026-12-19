@@ -11,21 +11,21 @@
     ],
   },
   "files": [
-    { "path": "Randonne-e-Info.plist" },
-    { "kind": "folder", "path": "Randonnée", "target-membership": [ "Randonnée" ] },
+    { "path": "WildHiki-Info.plist" },
+    { "kind": "folder", "path": "WildHiki", "target-membership": [ "WildHiki" ] },
     {
       "kind": "group",
       "name": "Products",
       "children": [
-        { "path": "<PRODUCTS>/Randonnée.app", "id": "000000000000000000000120", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/WildHiki.app", "id": "000000000000000000000120", "type": "wrapper.application", "index": false },
       ],
     },
   ],
   "targets": [
     {
-      "name": "Randonnée",
+      "name": "WildHiki",
       "id": "000000000000000100000000",
-      "product": "Products/Randonnée.app",
+      "product": "Products/WildHiki.app",
       "product-type": "application",
       "build-phases": [
         "compile-sources",
@@ -37,10 +37,11 @@
         "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS": "NO",
         "CODE_SIGN_STYLE": "Automatic",
         "CURRENT_PROJECT_VERSION": "1",
+        "DEVELOPMENT_TEAM": "",
         "ENABLE_APP_SANDBOX": "NO",
         "ENABLE_PREVIEWS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
-        "INFOPLIST_FILE": "Randonne-e-Info.plist",
+        "INFOPLIST_FILE": "WildHiki-Info.plist",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.travel",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]": "YES",
@@ -103,6 +104,7 @@
     "CLANG_WARN_UNGUARDED_AVAILABILITY": "YES_AGGRESSIVE",
     "CLANG_WARN_UNREACHABLE_CODE": "YES",
     "CLANG_WARN__DUPLICATE_METHOD_MATCH": "YES",
+    "CODE_SIGN_IDENTITY": "-",
     "COPY_PHASE_STRIP": "NO",
     "DEAD_CODE_STRIPPING": "YES",
     "DEBUG_INFORMATION_FORMAT[config=Debug]": "dwarf",

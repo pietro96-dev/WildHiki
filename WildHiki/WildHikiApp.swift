@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct MesRandosApp: App {
+struct WildHikiApp: App {
     @Environment(\.openWindow) private var openWindow
     @StateObject private var store = HikeStore()
     var body: some Scene {
@@ -13,11 +13,11 @@ struct MesRandosApp: App {
         }
         .commands {
             CommandGroup(replacing: .help) {
-                Button("Aide pour l'app Randonnée") { openWindow(id: "aide") }
+                Button("Aide pour WildHiki") { openWindow(id: "aide") }
                     .keyboardShortcut("?", modifiers: .command)
             }
         }
-        Window("Aide pour l'app Randonnée", id: "aide") {
+        Window("Aide pour WildHiki", id: "aide") {
             HelpView()
         }
         .defaultSize(width: 860, height: 620)
