@@ -1,4 +1,4 @@
-# Randonnée
+# WildHiki
 
 Application macOS native, écrite en SwiftUI, qui sert de carnet personnel de randonnées. Chaque randonnée a une fiche avec ses chiffres, son tracé GPX sur une carte, son profil d'altitude, ses photos et vidéos, ses notes, la météo et les accompagnants.
 
@@ -41,10 +41,10 @@ Application macOS native, écrite en SwiftUI, qui sert de carnet personnel de ra
 ## Compiler et lancer
 
 1. Cloner le dépôt.
-2. Ouvrir `Randonnée.xcodeproj` dans Xcode.
-3. Choisir la cible « Randonnée », puis lancer avec ⌘R.
+2. Ouvrir `WildHiki.xcodeproj` dans Xcode.
+3. Choisir la cible « WildHiki », puis lancer avec ⌘R.
 
-Pour fabriquer `Randonnée.app` et l'installer sur un autre Mac, voir [docs/CREER_APP.md](docs/CREER_APP.md). L'application n'est pas notarisée : macOS la bloque au premier lancement, et le guide explique comment l'autoriser.
+Pour fabriquer `WildHiki.app` et l'installer sur un autre Mac, voir [docs/CREER_APP.md](docs/CREER_APP.md). L'application n'est pas notarisée : macOS la bloque au premier lancement, et le guide explique comment l'autoriser.
 
 ## Données
 
@@ -60,15 +60,32 @@ Le dépôt ne contient aucune photo ni trace personnelle.
 ## Structure du projet
 
 ```
-Randonnée/
+WildHiki/
 ├── Model/ Modèle Hike, cotation CAS, lecture GPX
 ├── Data/ Store, cache des tracés, génération du PDF
 └── View/ Vues SwiftUI (liste, fiche, formulaire, cartes, bilan, aide)
 ```
 
-## Aide à la réalisation
+## Utilisation de l'IA dans ce projet
 
-Ce projet a été réalisé avec l'aide de Perplexity pour la génération d'une partie du code. J'ai défini les besoins, contrôlé et corrigé le code, et j'ai structuré les fichiers.
+Débutant en Swift, j'ai choisi de me faire aider par l'assistant d'intelligence artificielle Perplexity pour ce projet personnel. Voici la répartition des rôles.
+
+**Ce que l'assistant a fait**
+
+- Générer une partie du code Swift et SwiftUI, et proposer des corrections
+- Relire le code fichier par fichier et l'expliquer, pour m'aider à comprendre ce que j'intègre
+- Aider à rédiger la documentation (documentation technique, guide de création de l'application, changelog)
+- Me conseiller pour résoudre des problèmes précis avec Git et Xcode (bogues, erreurs de signature, problèmes de commit)
+
+**Ce que j'ai fait**
+
+- Définir les besoins et les fonctions de l'application
+- Relire chaque proposition, la compiler et la tester moi-même avant de l'adopter
+- Décider de toutes les modifications : rien n'est intégré au projet sans mon accord
+- Structurer les fichiers du projet
+- Gérer le dépôt (commits, versions, publication)
+- Apporter des corrections mineures au code
+- Mettre en place l'environnement de travail (GitHub, Xcode)
 
 ## Licence
 

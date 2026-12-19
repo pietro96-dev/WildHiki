@@ -1,8 +1,8 @@
-# Randonnée — Créer et installer l'application (.app)
+# WildHiki — Créer et installer l'application (.app)
 
-*Mémo rédigé le 9 décembre 2026.*
+*Mémo rédigé le 19 décembre 2026.*
 
-Ce document explique comment compiler l'application pour obtenir `Randonnée.app`. Les commandes sont à copier-coller dans le Terminal sous MacOs.
+Ce document explique comment compiler l'application pour obtenir `WildHiki.app`. Les commandes sont à copier-coller dans le Terminal sous macOS.
 
 ## 1. Avant de commencer
 
@@ -14,7 +14,7 @@ Ce document explique comment compiler l'application pour obtenir `Randonnée.app
 
 1. Dans le menu, choisir **Product > Archive**.
 2. Dans l'Organizer, cliquer sur **Distribute App**, puis sur **Custom > Copy App**.
-3. Choisir un dossier de destination. Le fichier `Randonnée.app` y est créé.
+3. Choisir un dossier de destination. Le fichier `WildHiki.app` y est créé.
 
 Autre accès : clic droit sur l'archive > *Afficher dans le Finder*, puis clic droit sur le `.xcarchive` > *Afficher le contenu du paquet* > `Products/Applications`.
 
@@ -26,11 +26,11 @@ Lancer une compilation Release. Le `.app` se trouve ensuite dans `build/Build/Pr
 
 ```bash
 cd ~/chemin/vers/le/projet
-xcodebuild -project "Randonnée.xcodeproj" -scheme "Randonnée" \
+xcodebuild -project "WildHiki.xcodeproj" -scheme "WildHiki" \
   -configuration Release -derivedDataPath build build
 ```
 
-Si la commande signale un schéma introuvable, afficher les schémas disponibles avec `xcodebuild -list -project "Randonnée.xcodeproj"`.
+Si la commande signale un schéma introuvable, afficher les schémas disponibles avec `xcodebuild -list -project "WildHiki.xcodeproj"`.
 
 ## 4. Emballer l'app
 
@@ -40,17 +40,17 @@ Si la commande signale un schéma introuvable, afficher les schémas disponibles
 
 ```bash
 cd build/Build/Products/Release
-ditto -c -k --keepParent "Randonnée.app" ~/Desktop/Randonnee.zip
+ditto -c -k --keepParent "WildHiki.app" ~/Desktop/WildHiki.zip
 ```
 
-Alternative : clic droit sur `Randonnée.app` > *Compresser*.
+Alternative : clic droit sur `WildHiki.app` > *Compresser*.
 
 ### DMG (facultatif)
 
 ```bash
-mkdir -p ~/Desktop/dmg && cp -R "Randonnée.app" ~/Desktop/dmg/
-hdiutil create -volname "Randonnée" -srcfolder ~/Desktop/dmg \
-  -ov -format UDZO ~/Desktop/Randonnee.dmg
+mkdir -p ~/Desktop/dmg && cp -R "WildHiki.app" ~/Desktop/dmg/
+hdiutil create -volname "WildHiki" -srcfolder ~/Desktop/dmg \
+  -ov -format UDZO ~/Desktop/WildHiki.dmg
 ```
 
 `hdiutil create` est signalé comme obsolète dans macOS 27, avec `diskutil image` comme remplaçant. Le zip est donc plus sûr.
@@ -59,7 +59,7 @@ hdiutil create -volname "Randonnée" -srcfolder ~/Desktop/dmg \
 
 L'app est signée « Sign to Run Locally » et **n'est pas notarisée** : macOS la bloque au premier lancement.
 
-1. Copier `Randonnée.app` dans **Applications**.
+1. Copier `WildHiki.app` dans **Applications**.
 2. Essayer de l'ouvrir : macOS refuse.
 3. Ouvrir **Réglages Système > Confidentialité et sécurité** et cliquer sur **Ouvrir quand même**.
 4. Autoriser l'accès au dossier **Documents** : l'app y enregistre ses données dans `~/Documents/MesRandos/`.

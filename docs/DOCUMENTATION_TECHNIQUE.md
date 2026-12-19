@@ -1,14 +1,14 @@
-# Randonnée — Documentation technique
+# WildHiki — Documentation technique
 
-*Document rédigé le 18 décembre 2026, pour la version 1.1.0 (build 1) de l'application.*
+*Document rédigé le 19 décembre 2026, pour la version 1.1.0 (build 1) de l'application.*
 
-> **Nom de l'application.** L'application s'appelle « Randonnée » (`Randonnée.xcodeproj`, `Randonnée.app`). Pour des raisons historiques, certains fichiers et dossiers gardent le préfixe « MesRandos » : `MesRandosApp.swift` et le dossier de données `~/Documents/MesRandos/`.
+> **Nom de l'application.** L'application s'appelle « WildHiki » (`WildHiki.xcodeproj`, `WildHiki.app`). Pour des raisons historiques, certains fichiers et dossiers gardent le préfixe « MesRandos » : `WildHikiApp.swift` et le dossier de données `~/Documents/MesRandos/`.
 
 ---
 
 ## 1. Vue d'ensemble
 
-Randonnée est une application macOS native, écrite en SwiftUI, qui sert de carnet personnel de randonnées. Chaque randonnée a une fiche contenant :
+WildHiki est une application macOS native, écrite en SwiftUI, qui sert de carnet personnel de randonnées. Chaque randonnée a une fiche contenant :
 
 - des chiffres : distance, dénivelé positif et négatif, durée, cotation (échelle de difficulté du Club Alpin Suisse, CAS) ;
 - un tracé GPX affiché sur une carte, et un profil d'altitude ;
@@ -47,13 +47,13 @@ L'application **n'est pas sandboxée** (la capacité *App Sandbox* est retirée 
 
 ## 3. Organisation du projet
 
-Les fichiers sont rangés dans trois groupes Xcode (`Model`, `Data`, `View`). `MesRandosApp.swift`, `Assets.xcassets` et le fichier Info (`Randonne-e-Info.plist`) restent à la racine.
+Les fichiers sont rangés dans trois groupes Xcode (`Model`, `Data`, `View`). `WildHikiApp.swift`, `Assets.xcassets` et le fichier Info (`WildHiki-Info.plist`) restent à la racine.
 
 ```
-Randonnée (projet Xcode, cible « Randonnée »)
-├── MesRandosApp.swift               Point d'entrée, scènes, menu Aide
+WildHiki (projet Xcode, cible « WildHiki »)
+├── WildHikiApp.swift               Point d'entrée, scènes, menu Aide
 ├── Assets.xcassets                  Icône (AppIcon)
-├── Randonne-e-Info.plist            Réglages Info de l'application
+├── WildHiki-Info.plist            Réglages Info de l'application
 ├── Model/
 │   ├── Hike.swift                   Hike, extensions de fichiers médias
 │   ├── Cotation.swift               Cotation CAS : niveaux et couleurs (SwiftUI et AppKit)
@@ -84,12 +84,12 @@ Randonnée (projet Xcode, cible « Randonnée »)
 L'application suit un MVVM léger, avec un seul objet d'état partagé :
 
 - **Modèle** : la structure `Hike` (valeur, `Codable`).
-- **Store** : `HikeStore`, `ObservableObject` annoté `@MainActor`. Il possède la liste `hikes`, écrit sur le disque et gère tous les fichiers (médias, GPX, sauvegardes). Il est créé une fois dans `MesRandosApp` et injecté avec `.environmentObject(...)`.
+- **Store** : `HikeStore`, `ObservableObject` annoté `@MainActor`. Il possède la liste `hikes`, écrit sur le disque et gère tous les fichiers (médias, GPX, sauvegardes). Il est créé une fois dans `WildHikiApp` et injecté avec `.environmentObject(...)`.
 - **Vues** : des vues SwiftUI qui lisent le store avec `@EnvironmentObject var store: HikeStore` et gardent leur état d'interface dans des `@State` locaux.
 
 ```mermaid
 flowchart TD
-    App[MesRandosApp] -->|environmentObject| Store[(HikeStore)]
+    App[WildHikiApp] -->|environmentObject| Store[(HikeStore)]
     App --> Content[ContentView]
     App --> Help[HelpView]
     Content --> Row[HikeRow / CoverView]
@@ -158,7 +158,7 @@ Dans `Hike.swift` :
 
 Dans `Formatting.swift` :
 
-- `appLocale` : objet `Locale` qui fixe le format des dates, des nombres et des noms de mois à l'écran. Il est construit à partir de la première langue des réglages du Mac (`Locale.preferredLanguages.first`), avec le français de Suisse (`fr_CH`) en repli. Il est appliqué à toutes les vues dans `MesRandosApp.swift` (`.environment(\.locale, appLocale)`) et passé explicitement aux formatages faits en code (`.formatted(… .locale(appLocale))`). Il n'affecte que l'affichage : les données de `randos.json` sont écrites dans un format neutre (point décimal, dates ISO 8601).
+- `appLocale` : objet `Locale` qui fixe le format des dates, des nombres et des noms de mois à l'écran. Il est construit à partir de la première langue des réglages du Mac (`Locale.preferredLanguages.first`), avec le français de Suisse (`fr_CH`) en repli. Il est appliqué à toutes les vues dans `WildHikiApp.swift` (`.environment(\.locale, appLocale)`) et passé explicitement aux formatages faits en code (`.formatted(… .locale(appLocale))`). Il n'affecte que l'affichage : les données de `randos.json` sont écrites dans un format neutre (point décimal, dates ISO 8601).
 - `numberText(_:maxDecimals:)` : nombre formaté avec `appLocale`, avec au plus N décimales (distances, dénivelés, bilan). Exceptions : la saisie dans `HikeFormView.swift` (`DecimalField.format` pour la distance et les dénivelés, et les champs heures et minutes), qui supprime les séparateurs de milliers.
 - `durationString(_:)`, `Date.longText`, `Date.shortText`, `Date.timeText`, `Date.shortDateTimeText`, `Date.monthShortText` (mois abrégé, utilisé par l'axe du bilan dans `StatsView.swift`) : formatage d'affichage, qui suit `appLocale`.
 - `metersText(_:)` (altitude arrondie à l'entier) et `coordText(_:)` (`(lat, lon)`, 6 décimales, point décimal).
@@ -248,7 +248,7 @@ Les noms des fichiers de sauvegarde, d'avant-restauration et de copie corrompue 
 
 ## 8. Vues et composants
 
-### 8.1 `MesRandosApp.swift`
+### 8.1 `WildHikiApp.swift`
 
 Point d'entrée `@main` de l'application. Il déclare deux scènes et un menu.
 
@@ -257,8 +257,8 @@ Point d'entrée `@main` de l'application. Il déclare deux scènes et un menu.
   - `.environmentObject(store)` rend le store accessible à toutes les vues ;
   - `.environment(\.locale, appLocale)` applique la locale d'affichage (voir 5.3) ;
   - `.frame(minWidth: 900, minHeight: 600)` fixe la taille minimale de la fenêtre.
-- **Menu Aide** : un `.commands { CommandGroup(replacing: .help) { … } }` attaché au `WindowGroup` remplace le contenu du menu Aide par un seul bouton « Aide pour l'app Randonnée », avec le raccourci ⌘?. Il ouvre la fenêtre d'aide avec `openWindow(id: "aide")`, grâce à `@Environment(\.openWindow)`.
-- **Fenêtre d'aide** : une scène `Window("Aide pour l'app Randonnée", id: "aide") { HelpView() }`, de taille par défaut 860 × 620. L'identifiant `"aide"` doit rester identique dans le bouton et dans la scène. `HelpView` ne reçoit ni le store ni la locale, car son contenu est statique.
+- **Menu Aide** : un `.commands { CommandGroup(replacing: .help) { … } }` attaché au `WindowGroup` remplace le contenu du menu Aide par un seul bouton « Aide pour l'app WildHiki », avec le raccourci ⌘?. Il ouvre la fenêtre d'aide avec `openWindow(id: "aide")`, grâce à `@Environment(\.openWindow)`.
+- **Fenêtre d'aide** : une scène `Window("Aide pour l'app WildHiki", id: "aide") { HelpView() }`, de taille par défaut 860 × 620. L'identifiant `"aide"` doit rester identique dans le bouton et dans la scène. `HelpView` ne reçoit ni le store ni la locale, car son contenu est statique.
 - **Fenêtre unique** : `Window` (et non `WindowGroup`) garantit qu'il n'existe qu'une seule fenêtre d'aide : un nouvel appel à `openWindow` la ramène au premier plan.
 
 Pour ajouter un autre menu ou un raccourci global, compléter ce bloc `.commands`. Les raccourcis propres à la fenêtre principale (⌘N, ⌘F, ⌘E, ⌘⌫) ne sont pas ici : ils sont définis dans `ContentView.swift`, dans la propriété `shortcuts`.
@@ -509,7 +509,7 @@ S'inspirer de `exportPDF` dans `ContentView` : panneau `NSSavePanel`, tâche asy
 8. Exporter un PDF (avec et sans remarque longue, avec et sans réseau).
 9. Créer une sauvegarde manuelle, exporter un zip, puis restaurer chacun.
 10. Corrompre volontairement une **copie** de `randos.json` : l'alerte de récupération doit apparaître et rien ne doit être écrasé.
-11. Vérifier le mode sombre, le menu Aide et le titre de la fenêtre d'aide (qui doivent afficher « Aide pour l'app Randonnée ») et les raccourcis (⌘N, ⌘F, ⌘E, ⌘⌫, ⌘?).
+11. Vérifier le mode sombre, le menu Aide et le titre de la fenêtre d'aide (qui doivent afficher « Aide pour l'app WildHiki ») et les raccourcis (⌘N, ⌘F, ⌘E, ⌘⌫, ⌘?).
 12. Installer l'app sur un second compte macOS et lancer le premier démarrage.
 13. Déposer sur la fiche un dossier contenant des photos et un PDF : seules les photos sont ajoutées. Déposer deux fois la même photo : la seconde est numérotée.
 14. Avec le tri par date et beaucoup de photos : l'interface reste fluide, et fermer la visionneuse ne réordonne pas la grille.
