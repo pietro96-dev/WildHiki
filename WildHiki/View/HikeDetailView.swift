@@ -329,34 +329,46 @@ struct HikeDetailView: View {
                 StatTile(icon: "arrow.down.right", label: "Dénivelé −", value: hike.descentText, color: .orange)
             }
 
-            VStack(alignment: .leading, spacing: 10) {
-                detail(hike.weatherIcon, "Météo", hike.weather, iconColor: hike.weatherColor)
-                detail("person.2", "Avec", hike.companions)
-                if !hike.isPlanned {
-                    detail("pawprint.fill", "Marmottes", hike.marmots ? "Observées" : "Non vues")
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 14) {
+                    detail(hike.weatherIcon, "Météo", hike.weather, iconColor: hike.weatherColor)
+                    detail("person.2", "Avec", hike.companions, iconColor: .indigo)
+                    if !hike.isPlanned {
+                        infoRow(hike.marmots ? "pawprint.fill" : "pawprint",
+                                hike.marmots ? .brown : .gray, "Marmottes") {
+                            marmotBadge
+                        }
+                    }
+                    if hike.start == hike.end {
+                        coordinateRow("mappin.and.ellipse", "Départ et arrivée", hike.start)
+                    } else {
+                        coordinateRow("figure.walk.departure", "Départ", hike.start)
+                        coordinateRow("figure.walk.arrival", "Arrivée", hike.end)
+                    }
+                    if let url = URL(string: hike.topoSource), url.scheme?.hasPrefix("http") == true {
+                        infoRow("link", .blue, "Topo") {
+                            HStack(spacing: 8) {
+                                Link(url.host() ?? "Ouvrir le topo", destination: url)
+                                    .lineLimit(1)
+                                    .help(hike.topoSource)
+                                Spacer(minLength: 8)
+                                copyButton(hike.topoSource, key: "Topo", help: "Copier le lien du topo")
+                            }
+                        }
+                    } else if !hike.topoSource.isEmpty {
+                        detail("link", "Topo", hike.topoSource, iconColor: .blue)
+                    }
                 }
-                if hike.start == hike.end {
-                    coordinateRow("mappin.and.ellipse", "Départ et arrivée", hike.start)
-                } else {
-                    coordinateRow("figure.walk.departure", "Départ", hike.start)
-                    coordinateRow("figure.walk.arrival", "Arrivée", hike.end)
-                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.08)))
+
                 if !hike.gpxFile.isEmpty {
                     Label(hike.gpxFile, systemImage: "doc.text")
                         .font(.caption)
                         .foregroundStyle(HoverTheme.color)
                         .textSelection(.enabled)
-                }
-                if let url = URL(string: hike.topoSource), url.scheme?.hasPrefix("http") == true {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Image(systemName: "link").frame(width: 18).foregroundStyle(.secondary)
-                        Text("Topo").foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
-                        Link(url.host() ?? "Ouvrir le topo", destination: url)
-                            .lineLimit(1)
-                            .help(hike.topoSource)
-                    }
-                } else if !hike.topoSource.isEmpty {
-                    detail("link", "Topo", hike.topoSource)
                 }
             }
         }
@@ -388,45 +400,74 @@ struct HikeDetailView: View {
             }
         }
     }
+    
+    private func copyButton(_ value: String, key: String, help: String) -> some View {
+        HStack(spacing: 8) {
+            if copiedKey == key {
+                Text("Copié")
+                    .font(.caption)
+                    .foregroundStyle(HoverTheme.color)
+                    .transition(.opacity)
+            }
+            Button { copy(value, key: key) } label: {
+                Image(systemName: copiedKey == key ? "checkmark" : "doc.on.doc")
+                    .foregroundStyle(copiedKey == key ? HoverTheme.color : Color.primary)
+            }
+            .buttonStyle(.borderless)
+            .hoverHighlight()
+            .help(help)
+        }
+    }
+    
+    private var marmotBadge: some View {
+        Label(hike.marmots ? "Observées" : "Non vues",
+              systemImage: hike.marmots ? "checkmark.circle.fill" : "xmark.circle.fill")
+            .font(.callout.weight(.semibold))
+            .foregroundStyle(hike.marmots ? HoverTheme.color : Color.secondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 3)
+            .background((hike.marmots ? HoverTheme.color : Color.gray).opacity(0.15), in: Capsule())
+            .fixedSize()
+    }
 
-    private func coordinateRow(_ icon: String, _ label: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: icon).frame(width: 18).foregroundStyle(.secondary)
-            Text(label).foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
-            Text(value.isEmpty ? "—" : value)
-                .font(.system(.body, design: .monospaced))
-                .textSelection(.enabled)
-            if let c = parseCoordinate(value) {
-                Button { openInMaps(c, name: label) } label: { Image(systemName: "map") }
-                    .buttonStyle(.borderless)
-                    .hoverHighlight()
-                    .help("Afficher dans Plans")
-                Button { copy(value, key: label) } label: {
-                    Image(systemName: copiedKey == label ? "checkmark" : "doc.on.doc")
-                        .foregroundStyle(copiedKey == label ? HoverTheme.color : Color.primary)
-                }
-                .buttonStyle(.borderless)
-                .hoverHighlight()
-                .help("Copier les coordonnées")
-
-                if copiedKey == label {
-                    Text("Copié")
-                        .font(.caption)
-                        .foregroundStyle(HoverTheme.color)
-                        .transition(.opacity)
-                }
+    private func infoRow<Content: View>(_ icon: String, _ color: Color, _ label: String,
+                                        @ViewBuilder content: () -> Content) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(color)
+                .frame(width: 30, height: 30)
+                .background(color.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label).font(.caption).foregroundStyle(.secondary)
+                content().frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func detail(_ icon: String, _ label: String, _ value: String,
-                        iconColor: Color? = nil) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: icon)
-                .frame(width: 18)
-                .foregroundStyle(iconColor ?? Color.secondary)
-            Text(label).foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
+                        iconColor: Color = .secondary) -> some View {
+        infoRow(icon, iconColor, label) {
             Text(value.isEmpty ? "—" : value).textSelection(.enabled)
+        }
+    }
+
+    private func coordinateRow(_ icon: String, _ label: String, _ value: String) -> some View {
+        infoRow(icon, HoverTheme.color, label) {
+            HStack(spacing: 8) {
+                Text(value.isEmpty ? "—" : value)
+                    .font(.system(.callout, design: .monospaced))
+                    .textSelection(.enabled)
+                Spacer(minLength: 8)
+                if let c = parseCoordinate(value) {
+                    Button { openInMaps(c, name: label) } label: { Image(systemName: "map") }
+                        .buttonStyle(.borderless)
+                        .hoverHighlight()
+                        .help("Afficher dans Plans")
+                    copyButton(value, key: label, help: "Copier les coordonnées")
+                }
+            }
         }
     }
 }
