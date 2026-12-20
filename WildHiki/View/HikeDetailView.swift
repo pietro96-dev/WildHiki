@@ -330,7 +330,7 @@ struct HikeDetailView: View {
             }
 
             VStack(alignment: .leading, spacing: 10) {
-                detail(hike.weatherIcon, "Météo", hike.weather, iconColor: weatherColor)
+                detail(hike.weatherIcon, "Météo", hike.weather, iconColor: hike.weatherColor)
                 detail("person.2", "Avec", hike.companions)
                 if !hike.isPlanned {
                     detail("pawprint.fill", "Marmottes", hike.marmots ? "Observées" : "Non vues")
@@ -345,8 +345,6 @@ struct HikeDetailView: View {
                     Label(hike.gpxFile, systemImage: "doc.text")
                         .font(.caption)
                         .foregroundStyle(HoverTheme.color)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
                         .textSelection(.enabled)
                 }
                 if let url = URL(string: hike.topoSource), url.scheme?.hasPrefix("http") == true {
@@ -430,16 +428,6 @@ struct HikeDetailView: View {
             Text(label).foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
             Text(value.isEmpty ? "—" : value).textSelection(.enabled)
         }
-    }
-    
-    private var weatherColor: Color {
-        let icon = hike.weatherIcon
-        if icon.contains("bolt") { return .purple }
-        if icon.contains("snow") { return .teal }
-        if icon.contains("rain") || icon.contains("drizzle") || icon.contains("heavy") { return .blue }
-        if icon.contains("sun") { return .orange }
-        if icon.contains("cloud") || icon.contains("fog") { return .gray }
-        return .secondary
     }
 }
 

@@ -57,7 +57,7 @@ struct ContentView: View {
     private var allCantons: [String] { Set(store.hikes.flatMap(\.cantons)).sorted() }
 
     private var isFiltered: Bool {
-        statusFilter != .all || difficultyFilter != nil || cantonFilter != nil
+        difficultyFilter != nil || cantonFilter != nil
     }
 
     private func matches(_ h: Hike) -> Bool {
@@ -334,6 +334,7 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 if store.savingBlocked { lockBanner }
                 filterBar
+                statusPicker
                 searchRow
             }
         }
@@ -416,15 +417,18 @@ struct ContentView: View {
         .padding(.horizontal, 12).padding(.vertical, 6)
         .background(Color.orange.opacity(0.15))
     }
+    
+    private var statusPicker: some View {
+        HoverSegmentedControl(options: StatusFilter.allCases, selection: $statusFilter) { $0.label }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 8)
+    }
 
     private var filterBar: some View {
         HStack(spacing: 8) {
             Menu {
                 Picker("Trier par", selection: $sort) {
                     ForEach(SortOption.allCases) { Text($0.label).tag($0) }
-                }
-                Picker("Statut", selection: $statusFilter) {
-                    ForEach(StatusFilter.allCases) { Text($0.label).tag($0) }
                 }
                 Picker("Difficulté", selection: $difficultyFilter) {
                     Text("Toutes").tag(String?.none)
@@ -573,6 +577,11 @@ struct ContentView: View {
 // MARK: - Ligne de liste
 
 struct HikeRow: View {
+    @Environment(\.backgroundProminence) private var backgroundProminence
+    private func iconStyle(_ color: Color) -> AnyShapeStyle {
+        backgroundProminence == .increased ? AnyShapeStyle(.secondary) : AnyShapeStyle(color)
+    }
+    
     let hike: Hike
 
     var body: some View {
@@ -598,13 +607,25 @@ struct HikeRow: View {
                             Color.clear
                         } else {
                             Image(systemName: hike.weatherIcon)
+                                .foregroundStyle(iconStyle(hike.weatherColor))
                         }
                     }
                     .frame(width: 18)
 
-                    Label(hike.distanceText, systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                        .frame(minWidth: 84, alignment: .leading)
-                    Label(hike.ascentText, systemImage: "arrow.up.right")
+                    Label {
+                        Text(hike.distanceText)
+                    } icon: {
+                        Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+                            .foregroundStyle(iconStyle(.blue))
+                    }
+                    .frame(minWidth: 84, alignment: .leading)
+
+                    Label {
+                        Text(hike.ascentText)
+                    } icon: {
+                        Image(systemName: "arrow.up.right")
+                            .foregroundStyle(iconStyle(HoverTheme.color))
+                    }
                 }
                 .font(.caption)
                 .monospacedDigit()
