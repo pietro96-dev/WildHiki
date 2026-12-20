@@ -8,13 +8,14 @@ struct ElevationProfileView: View {
     var body: some View {
         let lo = points.map(\.ele).min() ?? 0
         let hi = points.map(\.ele).max() ?? 1
-        let pad = max(30, (hi - lo) * 0.15)
+        let pad = max(30, (hi - lo) * 0.18)
+        let padBottom = max(60, (hi - lo) * 0.35)
         let maxKm = max(points.last?.km ?? 1, 0.1)
 
         Chart {
             ForEach(points) { p in
                 AreaMark(x: .value("km", p.km),
-                         yStart: .value("base", lo - pad),
+                         yStart: .value("base", lo - padBottom),
                          yEnd: .value("Altitude", p.ele))
                 .foregroundStyle(LinearGradient(
                     colors: [HoverTheme.color.opacity(0.35), HoverTheme.color.opacity(0.03)],
@@ -30,7 +31,7 @@ struct ElevationProfileView: View {
                     .symbolSize(60)
                     .foregroundStyle(.red)
                     .annotation(position: .top, spacing: 4,
-                                overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                                overflowResolution: .init(x: .fit(to: .plot), y: .disabled)) {
                         extremeLabel(top, color: .red)
                     }
             }
@@ -38,8 +39,8 @@ struct ElevationProfileView: View {
                 PointMark(x: .value("km", bottom.km), y: .value("Altitude", bottom.ele))
                     .symbolSize(60)
                     .foregroundStyle(.blue)
-                    .annotation(position: .top, spacing: 4,
-                                overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                    .annotation(position: .bottom, spacing: 4,
+                                overflowResolution: .init(x: .fit(to: .plot), y: .disabled)) {
                         extremeLabel(bottom, color: .blue)
                     }
             }
@@ -59,7 +60,7 @@ struct ElevationProfileView: View {
             }
         }
         .chartXScale(domain: 0...maxKm)
-        .chartYScale(domain: (lo - pad)...(hi + pad))
+        .chartYScale(domain: (lo - padBottom)...(hi + pad))
         .chartLegend(.hidden)
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 6)) { value in
