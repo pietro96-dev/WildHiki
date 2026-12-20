@@ -24,7 +24,7 @@ struct HikeDetailView: View {
     @State private var copiedKey: String?
 
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: thumbSize, maximum: thumbSize + 30), spacing: 8)]
+        [GridItem(.adaptive(minimum: thumbSize, maximum: thumbSize + 30), spacing: 0)]
     }
 
     var body: some View {
@@ -132,7 +132,7 @@ struct HikeDetailView: View {
                     .frame(maxWidth: .infinity, minHeight: 120)
                     .background(RoundedRectangle(cornerRadius: 8).strokeBorder(style: StrokeStyle(dash: [5])))
             } else {
-                LazyVGrid(columns: columns, spacing: 8) {
+                LazyVGrid(columns: columns, spacing: 0) {
                     ForEach(Array(files.enumerated()), id: \.element) { i, url in
                         mediaCell(i, url)
                     }
@@ -152,7 +152,7 @@ struct HikeDetailView: View {
     private func mediaCell(_ i: Int, _ url: URL) -> some View {
         let name = url.lastPathComponent
         let isImage = imageExtensions.contains(url.pathExtension.lowercased())
-        return ThumbnailView(url: url, size: thumbSize)
+        return PhotoTile(url: url)
             .overlay(alignment: .topTrailing) {
                 if isImage && isCover(url) {
                     Image(systemName: "star.circle.fill")
