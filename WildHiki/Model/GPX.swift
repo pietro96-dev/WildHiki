@@ -14,6 +14,7 @@ nonisolated struct ProfilePoint: Identifiable {
     let km: Double
     let ele: Double
     let coord: CLLocationCoordinate2D
+    var time: Date? = nil
 }
 
 nonisolated struct KmMark: Identifiable {
@@ -112,7 +113,8 @@ nonisolated enum GPXLoader {
             for (k, i) in idx.enumerated() {
                 let lo = max(0, k - 2), hi = min(raw.count - 1, k + 2)
                 let avg = raw[lo...hi].reduce(0, +) / Double(hi - lo + 1)
-                profile.append(ProfilePoint(id: k, km: cumulative[i] / 1000, ele: avg, coord: pts[i].coord))
+                profile.append(ProfilePoint(id: k, km: cumulative[i] / 1000, ele: avg,
+                                            coord: pts[i].coord, time: pts[i].time))
             }
             let smooth = elevs.indices.map { i -> Double in
                 let lo = max(0, i - 2), hi = min(elevs.count - 1, i + 2)

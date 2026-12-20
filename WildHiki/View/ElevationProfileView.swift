@@ -8,7 +8,7 @@ struct ElevationProfileView: View {
     var body: some View {
         let lo = points.map(\.ele).min() ?? 0
         let hi = points.map(\.ele).max() ?? 1
-        let pad = max(20, (hi - lo) * 0.08)
+        let pad = max(30, (hi - lo) * 0.15)
         let maxKm = max(points.last?.km ?? 1, 0.1)
 
         Chart {
@@ -16,22 +16,42 @@ struct ElevationProfileView: View {
                 AreaMark(x: .value("km", p.km),
                          yStart: .value("base", lo - pad),
                          yEnd: .value("Altitude", p.ele))
-                    .foregroundStyle(LinearGradient(
-                        colors: [Color.accentColor.opacity(0.35), Color.accentColor.opacity(0.03)],
-                        startPoint: .top, endPoint: .bottom))
+                .foregroundStyle(LinearGradient(
+                    colors: [HoverTheme.color.opacity(0.35), HoverTheme.color.opacity(0.03)],
+                    startPoint: .top, endPoint: .bottom))
+                .interpolationMethod(.monotone)
                 LineMark(x: .value("km", p.km), y: .value("Altitude", p.ele))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(HoverTheme.color)
                     .lineStyle(StrokeStyle(lineWidth: 2))
+                    .interpolationMethod(.monotone)
+            }
+            if let top = points.max(by: { $0.ele < $1.ele }) {
+                PointMark(x: .value("km", top.km), y: .value("Altitude", top.ele))
+                    .symbolSize(60)
+                    .foregroundStyle(.red)
+                    .annotation(position: .top, spacing: 4,
+                                overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                        extremeLabel(top, color: .red)
+                    }
+            }
+            if let bottom = points.min(by: { $0.ele < $1.ele }) {
+                PointMark(x: .value("km", bottom.km), y: .value("Altitude", bottom.ele))
+                    .symbolSize(60)
+                    .foregroundStyle(.blue)
+                    .annotation(position: .top, spacing: 4,
+                                overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                        extremeLabel(bottom, color: .blue)
+                    }
             }
             if let h = hover {
                 RuleMark(x: .value("km", h.km))
                     .foregroundStyle(.secondary.opacity(0.6))
                 PointMark(x: .value("km", h.km), y: .value("Altitude", h.ele))
                     .symbolSize(70)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(HoverTheme.color)
                     .annotation(position: .top, spacing: 6,
                                 overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
-                        Text("\(numberText(h.km, maxDecimals: 1)) km · \(metersText(h.ele))")
+                        Text(hoverText(h))
                             .font(.caption.bold())
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(.regularMaterial, in: Capsule())
@@ -43,17 +63,21 @@ struct ElevationProfileView: View {
         .chartLegend(.hidden)
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 6)) { value in
-                AxisGridLine()
+                AxisGridLine().foregroundStyle(.secondary.opacity(0.2))
                 AxisValueLabel {
-                    if let d = value.as(Double.self) { Text("\(Int(d)) km") }
+                    if let d = value.as(Double.self) {
+                        Text("\(Int(d)) km").font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
         }
         .chartYAxis {
             AxisMarks { value in
-                AxisGridLine()
+                AxisGridLine().foregroundStyle(.secondary.opacity(0.2))
                 AxisValueLabel {
-                    if let d = value.as(Double.self) { Text(metersText(d)) }
+                    if let d = value.as(Double.self) {
+                        Text(metersText(d)).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
         }
@@ -74,5 +98,28 @@ struct ElevationProfileView: View {
                     }
             }
         }
+    }
+    
+    private func extremeLabel(_ p: ProfilePoint, color: Color) -> some View {
+        HStack(spacing: 4) {
+            Text(metersText(p.ele)).fontWeight(.semibold)
+            if let t = p.time {
+                Text(t.formatted(date: .omitted, time: .shortened))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .font(.caption)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
+        .background(color.opacity(0.18), in: Capsule())
+        .background(.regularMaterial, in: Capsule())
+    }
+
+    private func hoverText(_ h: ProfilePoint) -> String {
+        var s = "\(numberText(h.km, maxDecimals: 1)) km · \(metersText(h.ele))"
+        if let t = h.time {
+            s += " · " + t.formatted(date: .omitted, time: .shortened)
+        }
+        return s
     }
 }
