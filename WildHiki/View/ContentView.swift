@@ -622,12 +622,16 @@ struct CoverView: View {
             }
         }
         .overlay(alignment: .bottomLeading) {
-            Text(hike.difficulty)
-                .font(.system(size: 9, weight: .bold))
-                .padding(.horizontal, 5).padding(.vertical, 2)
-                .background(Cotation.color(for: hike.difficulty), in: Capsule())
-                .foregroundStyle(Cotation.textColor(for: hike.difficulty))
-                .padding(3)
+            if !hike.difficulty.isEmpty {
+                Text(hike.difficulty)
+                    .font(.system(size: 10, weight: .bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 5).padding(.vertical, 2)
+                    .background(Cotation.color(for: hike.difficulty), in: Capsule())
+                    .foregroundStyle(Cotation.textColor(for: hike.difficulty))
+                    .padding(3)
+            }
         }
     }
 }
