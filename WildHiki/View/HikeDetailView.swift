@@ -31,7 +31,11 @@ struct HikeDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                header
+                HikeHeroHeader(hike: hike) {
+                    var h = hike
+                    h.isPlanned = false
+                    store.update(h)
+                }
 
                 HStack(alignment: .top, spacing: 24) {
                     infoGrid
@@ -63,37 +67,6 @@ struct HikeDetailView: View {
         .sheet(isPresented: Binding(get: { viewerIndex != nil }, set: { if !$0 { viewerIndex = nil } }),
                onDismiss: reload) {
             MediaViewer(files: files, index: $viewerIndex)
-        }
-    }
-
-    // MARK: En-tête
-
-    private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(hike.name).font(.largeTitle.bold())
-                HStack(spacing: 8) {
-                    if hike.isPlanned {
-                        Label("Prévue", systemImage: "calendar.badge.clock")
-                            .font(.caption.bold())
-                            .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(Color.blue.opacity(0.15), in: Capsule())
-                            .foregroundStyle(.blue)
-                    }
-                    Text("\(hike.date.longText) · \(hike.canton)")
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Spacer()
-            if hike.isPlanned {
-                Button {
-                    var h = hike
-                    h.isPlanned = false
-                    store.update(h)
-                } label: {
-                    Label("Marquer comme faite", systemImage: "checkmark.circle")
-                }
-            }
         }
     }
 
@@ -347,15 +320,6 @@ struct HikeDetailView: View {
 
     private var infoGrid: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 8) {
-                Text(hike.difficulty)
-                    .font(.headline)
-                    .padding(.horizontal, 12).padding(.vertical, 4)
-                    .background(Cotation.color(for: hike.difficulty), in: Capsule())
-                    .foregroundStyle(Cotation.textColor(for: hike.difficulty))
-                Text("Échelle CAS").font(.caption).foregroundStyle(.secondary)
-            }
-
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                 StatTile(icon: "point.topleft.down.to.point.bottomright.curvepath",
                          label: "Distance", value: hike.distanceText)
