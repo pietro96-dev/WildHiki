@@ -580,11 +580,21 @@ struct HikeRow: View {
                     }
                 }
                 HStack(spacing: 10) {
+                    Group {
+                        if hike.weather.isEmpty {
+                            Color.clear
+                        } else {
+                            Image(systemName: hike.weatherIcon)
+                        }
+                    }
+                    .frame(width: 18)
+
                     Label(hike.distanceText, systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                        .frame(minWidth: 84, alignment: .leading)
                     Label(hike.ascentText, systemImage: "arrow.up.right")
-                    if !hike.weather.isEmpty { Image(systemName: hike.weatherIcon) }
                 }
-                .font(.caption2)
+                .font(.caption)
+                .monospacedDigit()
                 .foregroundStyle(.secondary)
             }
         }
