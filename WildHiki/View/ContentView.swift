@@ -179,6 +179,37 @@ struct ContentView: View {
             } message: {
                 Text(backupMessage ?? "")
             }
+            .confirmationDialog(
+                "Restaurer cette sauvegarde ?",
+                isPresented: restoreBinding,
+                titleVisibility: .visible,
+                presenting: snapshotToRestore
+            ) { s in
+                Button("Restaurer la sauvegarde du \(s.label)", role: .destructive) {
+                    let msg = store.restoreSnapshot(s)
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(400))
+                        backupMessage = msg
+                    }
+                }
+                Button("Annuler", role: .cancel) {}
+            } message: { s in
+                Text("Tes données actuelles seront remplacées par les \(s.count) randonnée(s) de cette sauvegarde. L'état actuel est gardé dans un fichier à part. Photos et GPX ne sont pas touchés.")
+            }
+            .alert("Restaurer depuis ce zip ?",
+                   isPresented: zipBinding,
+                   presenting: zipPlan) { plan in
+                Button("Restaurer", role: .destructive) {
+                    let msg = store.applyZipRestore(plan)
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(400))
+                        backupMessage = msg
+                    }
+                }
+                Button("Annuler", role: .cancel) { store.discardZipRestore(plan) }
+            } message: { plan in
+                Text("Le zip contient \(plan.hikes.count) randonnée(s), \(plan.mediaFolders) dossier(s) de médias et \(plan.gpxFiles) fichier(s) GPX.\n\nTa liste de randonnées actuelle sera remplacée par celle du zip (l'état actuel est gardé dans un fichier à part). Les photos, vidéos et GPX du zip sont ajoutés s'ils manquent. Aucun fichier existant n'est écrasé ni supprimé.")
+            }
     }
     
     private var shortcuts: some View {
@@ -303,7 +334,7 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 if store.savingBlocked { lockBanner }
                 filterBar
-                searchField
+                searchRow
             }
         }
         .overlay { emptyOverlay }
@@ -359,6 +390,18 @@ struct ContentView: View {
         .padding(.horizontal, 10).padding(.vertical, 6)
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.gray.opacity(0.25)))
+    }
+    
+    private var searchRow: some View {
+        HStack(spacing: 8) {
+            searchField
+            Button { showMap = true } label: {
+                Image(systemName: "map")
+            }
+            .buttonStyle(.borderless)
+            .hoverHighlight()
+            .help("Carte de toutes les randonnées")
+        }
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
     }
@@ -409,87 +452,57 @@ struct ContentView: View {
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
+            .hoverHighlight()
 
             Spacer()
 
             Text("\(filtered.count) / \(store.hikes.count)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-
+            
             Button { showStats = true } label: {
                 Image(systemName: "chart.bar.xaxis")
             }
             .buttonStyle(.borderless)
+            .hoverHighlight()
             .help("Bilan : statistiques de tes randonnées")
-            
-            Button { showMap = true } label: {
-                Image(systemName: "map")
-            }
-            .buttonStyle(.borderless)
-            .help("Carte de toutes les randonnées")
 
-            Menu {
-                Button("Créer une sauvegarde maintenant") {
-                    backupMessage = store.snapshotNow()
-                }
-                Menu("Restaurer une sauvegarde") {
-                    if store.snapshots.isEmpty {
-                        Text("Aucune sauvegarde")
-                    }
-                    ForEach(store.snapshots) { s in
-                        Button("\(s.label) · \(s.count) randonnée(s)") { snapshotToRestore = s }
-                    }
-                }
-                Button("Restaurer depuis un zip…", action: chooseZipForRestore)
-                Divider()
-                Button("Exporter une sauvegarde complète (zip)…", action: exportBackup)
-                Button("Ouvrir le dossier des données") {
-                    NSWorkspace.shared.open(store.root)
-                }
-                Divider()
-                Text(store.snapshots.first.map { "Dernière sauvegarde : \($0.label)" }
-                     ?? "Aucune sauvegarde automatique")
-            } label: {
-                Image(systemName: "externaldrive")
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("Sauvegardes et dossier des données")
+            backupMenu
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .confirmationDialog(
-            "Restaurer cette sauvegarde ?",
-            isPresented: restoreBinding,
-            titleVisibility: .visible,
-            presenting: snapshotToRestore
-        ) { s in
-            Button("Restaurer la sauvegarde du \(s.label)", role: .destructive) {
-                let msg = store.restoreSnapshot(s)
-                Task {
-                    try? await Task.sleep(for: .milliseconds(400))
-                    backupMessage = msg
+    }
+    
+    private var backupMenu: some View {
+        Menu {
+            Button("Créer une sauvegarde maintenant") {
+                backupMessage = store.snapshotNow()
+            }
+            Menu("Restaurer une sauvegarde") {
+                if store.snapshots.isEmpty {
+                    Text("Aucune sauvegarde")
+                }
+                ForEach(store.snapshots) { s in
+                    Button("\(s.label) · \(s.count) randonnée(s)") { snapshotToRestore = s }
                 }
             }
-            Button("Annuler", role: .cancel) {}
-        } message: { s in
-            Text("Tes données actuelles seront remplacées par les \(s.count) randonnée(s) de cette sauvegarde. L'état actuel est gardé dans un fichier à part. Photos et GPX ne sont pas touchés.")
-        }
-        .alert("Restaurer depuis ce zip ?",
-               isPresented: zipBinding,
-               presenting: zipPlan) { plan in
-            Button("Restaurer", role: .destructive) {
-                let msg = store.applyZipRestore(plan)
-                Task {
-                    try? await Task.sleep(for: .milliseconds(400))
-                    backupMessage = msg
-                }
+            Button("Restaurer depuis un zip…", action: chooseZipForRestore)
+            Divider()
+            Button("Exporter une sauvegarde complète (zip)…", action: exportBackup)
+            Button("Ouvrir le dossier des données") {
+                NSWorkspace.shared.open(store.root)
             }
-            Button("Annuler", role: .cancel) { store.discardZipRestore(plan) }
-        } message: { plan in
-            Text("Le zip contient \(plan.hikes.count) randonnée(s), \(plan.mediaFolders) dossier(s) de médias et \(plan.gpxFiles) fichier(s) GPX.\n\nTa liste de randonnées actuelle sera remplacée par celle du zip (l'état actuel est gardé dans un fichier à part). Les photos, vidéos et GPX du zip sont ajoutés s'ils manquent. Aucun fichier existant n'est écrasé ni supprimé.")
+            Divider()
+            Text(store.snapshots.first.map { "Dernière sauvegarde : \($0.label)" }
+                    ?? "Aucune sauvegarde automatique")
+        } label: {
+            Image(systemName: "externaldrive")
         }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .hoverHighlight()
+        .help("Sauvegardes et dossier des données")
     }
 
     // MARK: Actions
