@@ -315,16 +315,20 @@ struct ContentView: View {
     }
 
     private var sidebar: some View {
-        List(selection: $selection) {
+        List {
             ForEach(groups) { group in
                 Section(group.title) {
                     ForEach(group.hikes) { hike in
-                        HikeRow(hike: hike)
-                            .tag(hike.id)
-                            .contextMenu {
-                                Button("Modifier cette randonnée") { editing = hike }
-                                Button("Supprimer…", role: .destructive) { hikeToDelete = hike }
-                            }
+                        Button { selection = hike.id } label: {
+                            HikeRow(hike: hike, isSelected: selection == hike.id)
+                        }
+                        .buttonStyle(.plain)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 1, leading: 8, bottom: 1, trailing: 8))
+                        .contextMenu {
+                            Button("Modifier cette randonnée") { editing = hike }
+                            Button("Supprimer…", role: .destructive) { hikeToDelete = hike }
+                        }
                     }
                 }
             }

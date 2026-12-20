@@ -2,29 +2,28 @@ import SwiftUI
 
 // MARK: - Ligne de liste
 struct HikeRow: View {
-    @Environment(\.backgroundProminence) private var backgroundProminence
-    private func iconStyle(_ color: Color) -> AnyShapeStyle {
-        backgroundProminence == .increased ? AnyShapeStyle(.secondary) : AnyShapeStyle(color)
-    }
-    
     let hike: Hike
+    var isSelected = false
+    @State private var hovering = false
+
+    private var primaryText: Color { isSelected ? .white : .primary }
+    private var secondaryText: Color { isSelected ? .white.opacity(0.85) : .secondary }
+    private func iconColor(_ color: Color) -> Color { isSelected ? .white : color }
 
     var body: some View {
         HStack(spacing: 10) {
             CoverView(hike: hike)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(hike.name).font(.headline).lineLimit(2)
+                Text(hike.name)
+                    .font(.headline)
+                    .foregroundStyle(primaryText)
+                    .lineLimit(2)
                 HStack(spacing: 6) {
                     Text("\(hike.date.shortText) · \(hike.canton)")
-                        .font(.caption).foregroundStyle(.secondary)
-                    if hike.isPlanned {
-                        Text("Prévue")
-                            .font(.caption2.bold())
-                            .padding(.horizontal, 6).padding(.vertical, 1)
-                            .background(Color.blue.opacity(0.15), in: Capsule())
-                            .foregroundStyle(.blue)
-                    }
+                        .font(.caption)
+                        .foregroundStyle(secondaryText)
+                    if hike.isPlanned { plannedBadge }
                 }
                 HStack(spacing: 10) {
                     Group {
@@ -32,7 +31,7 @@ struct HikeRow: View {
                             Color.clear
                         } else {
                             Image(systemName: hike.weatherIcon)
-                                .foregroundStyle(iconStyle(hike.weatherColor))
+                                .foregroundStyle(iconColor(hike.weatherColor))
                         }
                     }
                     .frame(width: 18)
@@ -41,7 +40,7 @@ struct HikeRow: View {
                         Text(hike.distanceText)
                     } icon: {
                         Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
-                            .foregroundStyle(iconStyle(.blue))
+                            .foregroundStyle(iconColor(.blue))
                     }
                     .frame(minWidth: 84, alignment: .leading)
 
@@ -49,15 +48,39 @@ struct HikeRow: View {
                         Text(hike.ascentText)
                     } icon: {
                         Image(systemName: "arrow.up.right")
-                            .foregroundStyle(iconStyle(HoverTheme.color))
+                            .foregroundStyle(iconColor(HoverTheme.color))
                     }
                 }
                 .font(.caption)
                 .monospacedDigit()
-                .foregroundStyle(.secondary)
+                .foregroundStyle(secondaryText)
             }
+            Spacer(minLength: 0)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 5)
+        .padding(.horizontal, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(background)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .onHover { hovering = $0 }
+        .animation(.easeInOut(duration: 0.12), value: hovering)
+        .animation(.easeInOut(duration: 0.12), value: isSelected)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var background: Color {
+        if isSelected { return HoverTheme.color }
+        return hovering ? HoverTheme.hoverFill : .clear
+    }
+
+    private var plannedBadge: some View {
+        Text("Prévue")
+            .font(.caption2.bold())
+            .padding(.horizontal, 6).padding(.vertical, 1)
+            .background((isSelected ? Color.white : Color.blue).opacity(isSelected ? 0.25 : 0.15),
+                        in: Capsule())
+            .foregroundStyle(isSelected ? Color.white : Color.blue)
     }
 }
 
