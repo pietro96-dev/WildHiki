@@ -51,6 +51,7 @@ struct ContentView: View {
     @State private var zipPlan: ZipRestorePlan?
     @State private var isExportingPDF = false
     @State private var showMap = false
+    @FocusState private var listFocused: Bool
 
     // MARK: Données filtrées
 
@@ -315,25 +316,44 @@ struct ContentView: View {
     }
 
     private var sidebar: some View {
-        List {
-            ForEach(groups) { group in
-                Section(group.title) {
-                    ForEach(group.hikes) { hike in
-                        Button { selection = hike.id } label: {
-                            HikeRow(hike: hike, isSelected: selection == hike.id)
-                        }
-                        .buttonStyle(.plain)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 1, leading: 8, bottom: 1, trailing: 8))
-                        .contextMenu {
-                            Button("Modifier cette randonnée") { editing = hike }
-                            Button("Supprimer…", role: .destructive) { hikeToDelete = hike }
+        ScrollViewReader { proxy in
+                List {
+                    ForEach(groups) { group in
+                        Section(group.title) {
+                            ForEach(group.hikes) { hike in
+                                Button {
+                                    selection = hike.id
+                                    listFocused = true
+                                } label: {
+                                    HikeRow(hike: hike, isSelected: selection == hike.id)
+                                }
+                                .buttonStyle(.plain)
+                                .id(hike.id)
+                                .listRowBackground(Color.clear)
+                                .listRowInsets(EdgeInsets(top: 1, leading: 8, bottom: 1, trailing: 8))
+                                .contextMenu {
+                                    Button("Modifier cette randonnée") { editing = hike }
+                                    Button("Supprimer…", role: .destructive) { hikeToDelete = hike }
+                                }
+                            }
                         }
                     }
                 }
+                .listStyle(.sidebar)
+                .focusable()
+                .focused($listFocused)
+                .focusEffectDisabled()
+                .onMoveCommand { direction in
+                    switch direction {
+                    case .up: moveSelection(by: -1)
+                    case .down: moveSelection(by: 1)
+                    default: break
+                    }
+                }
+                .onChange(of: selection) { _, newValue in
+                    if let newValue { proxy.scrollTo(newValue) }
+                }
             }
-        }
-        .listStyle(.sidebar)
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
                 if store.savingBlocked { lockBanner }
@@ -518,6 +538,17 @@ struct ContentView: View {
     private func delete(_ hike: Hike, trashFiles: Bool) {
         if selection == hike.id { selection = nil }
         store.delete(hike, trashFiles: trashFiles)
+    }
+    
+    private func moveSelection(by step: Int) {
+        let list = groups.flatMap(\.hikes)
+        guard !list.isEmpty else { return }
+        guard let current = list.firstIndex(where: { $0.id == selection }) else {
+            selection = (step > 0 ? list.first : list.last)?.id
+            return
+        }
+        let next = min(max(current + step, 0), list.count - 1)
+        selection = list[next].id
     }
     
     private func chooseZipForRestore() {
