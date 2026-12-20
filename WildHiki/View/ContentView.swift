@@ -275,7 +275,11 @@ struct ContentView: View {
                     }
                 }
         } else {
-            Text("Sélectionne une randonnée").foregroundStyle(.secondary)
+            ContentUnavailableView(
+                "Aucune randonnée sélectionnée",
+                systemImage: "figure.hiking",
+                description: Text("Choisis une randonnée dans la liste pour voir sa fiche.")
+            )
         }
     }
 
@@ -318,11 +322,24 @@ struct ContentView: View {
     @ViewBuilder
     private var emptyOverlay: some View {
         if store.hikes.isEmpty {
-            Text("Aucune randonnée.\nClique sur « Nouvelle randonnée ».")
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
+            ContentUnavailableView {
+                Label("Aucune randonnée", systemImage: "mountain.2")
+            } description: {
+                Text("Ajoute ta première sortie, faite ou prévue.")
+            } actions: {
+                Button("Nouvelle randonnée") { editing = Hike() }
+                    .buttonStyle(.borderedProminent)
+            }
         } else if filtered.isEmpty {
-            Text("Aucun résultat").foregroundStyle(.secondary)
+            if search.isEmpty {
+                ContentUnavailableView(
+                    "Aucun résultat",
+                    systemImage: "line.3.horizontal.decrease.circle",
+                    description: Text("Aucune randonnée ne correspond aux filtres.")
+                )
+            } else {
+                ContentUnavailableView.search(text: search)
+            }
         }
     }
     
