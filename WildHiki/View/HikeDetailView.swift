@@ -322,10 +322,10 @@ struct HikeDetailView: View {
         VStack(alignment: .leading, spacing: 16) {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                 StatTile(icon: "point.topleft.down.to.point.bottomright.curvepath",
-                         label: "Distance", value: hike.distanceText)
-                StatTile(icon: "clock", label: "Durée", value: hike.durationText)
+                         label: "Distance", value: hike.distanceText, color: .blue)
+                StatTile(icon: "clock", label: "Durée", value: hike.durationText, color: .gray)
                 StatTile(icon: "arrow.up.right", label: "Dénivelé +", value: hike.ascentText)
-                StatTile(icon: "arrow.down.right", label: "Dénivelé −", value: hike.descentText)
+                StatTile(icon: "arrow.down.right", label: "Dénivelé −", value: hike.descentText, color: .orange)
             }
 
             VStack(alignment: .leading, spacing: 10) {
@@ -360,28 +360,6 @@ struct HikeDetailView: View {
             Text(label).foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
             Text(value.isEmpty ? "—" : value).textSelection(.enabled)
         }
-    }
-}
-
-struct StatTile: View {
-    let icon: String
-    let label: String
-    let value: String
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(.tint)
-                .frame(width: 26)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(label).font(.caption).foregroundStyle(.secondary)
-                Text(value).font(.title3.bold())
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(10)
-        .background(Color.gray.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
     }
 }
 

@@ -8,6 +8,7 @@ struct WildHikiApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(store)
+                .tint(HoverTheme.color)
                 .environment(\.locale, appLocale)
                 .frame(minWidth: 900, minHeight: 600)
         }
