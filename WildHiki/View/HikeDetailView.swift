@@ -91,20 +91,7 @@ struct HikeDetailView: View {
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.08)))
         }
     }
-
-    private func altitudePill(_ icon: String, _ label: String, _ value: Double,
-                              _ color: Color) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: icon).foregroundStyle(color)
-            Text(label).foregroundStyle(.secondary)
-            Text(metersText(value)).fontWeight(.semibold)
-        }
-        .font(.callout)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
-        .background(color.opacity(0.12), in: Capsule())
-    }
-
+    
     // MARK: Médias
 
     private var mediaSection: some View {
