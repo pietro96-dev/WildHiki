@@ -23,6 +23,7 @@ struct HikeDetailView: View {
     @AppStorage("thumbSize") private var thumbSize: Double = 130
     @AppStorage("mediaSort") private var mediaSort: MediaSort = .date
     @AppStorage("showKm") private var showKm = true
+    @State private var copiedKey: String?
 
     private var columns: [GridItem] {
         [GridItem(.adaptive(minimum: thumbSize, maximum: thumbSize + 30), spacing: 8)]
@@ -335,20 +336,86 @@ struct HikeDetailView: View {
                     detail("pawprint.fill", "Marmottes", hike.marmots ? "Observées" : "Non vues")
                 }
                 if hike.start == hike.end {
-                    detail("mappin.and.ellipse", "Départ et arrivée", hike.start)
+                    coordinateRow("mappin.and.ellipse", "Départ et arrivée", hike.start)
                 } else {
-                    detail("figure.walk.departure", "Départ", hike.start)
-                    detail("figure.walk.arrival", "Arrivée", hike.end)
+                    coordinateRow("figure.walk.departure", "Départ", hike.start)
+                    coordinateRow("figure.walk.arrival", "Arrivée", hike.end)
                 }
-                detail("doc.text", "GPX", hike.gpxFile)
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Image(systemName: "link").frame(width: 18).foregroundStyle(.secondary)
-                    Text("Topo").foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
-                    if let url = URL(string: hike.topoSource), url.scheme?.hasPrefix("http") == true {
-                        Link(hike.topoSource, destination: url).lineLimit(1).truncationMode(.middle)
-                    } else {
-                        Text(hike.topoSource.isEmpty ? "—" : hike.topoSource)
+                if !hike.gpxFile.isEmpty {
+                    Label(hike.gpxFile, systemImage: "doc.text")
+                        .font(.caption)
+                        .foregroundStyle(HoverTheme.color)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .textSelection(.enabled)
+                }
+                if let url = URL(string: hike.topoSource), url.scheme?.hasPrefix("http") == true {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Image(systemName: "link").frame(width: 18).foregroundStyle(.secondary)
+                        Text("Topo").foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
+                        Link(url.host() ?? "Ouvrir le topo", destination: url)
+                            .lineLimit(1)
+                            .help(hike.topoSource)
                     }
+                } else if !hike.topoSource.isEmpty {
+                    detail("link", "Topo", hike.topoSource)
+                }
+            }
+        }
+    }
+    
+    private func parseCoordinate(_ text: String) -> CLLocationCoordinate2D? {
+        let tokens = text.split(whereSeparator: { !"-0123456789.".contains($0) })
+        guard tokens.count == 2, tokens.allSatisfy({ $0.contains(".") }),
+              let lat = Double(tokens[0]), let lon = Double(tokens[1]),
+              abs(lat) <= 90, abs(lon) <= 180 else { return nil }
+        return CLLocationCoordinate2D(latitude: lat, longitude: lon)
+    }
+
+    private func openInMaps(_ c: CLLocationCoordinate2D, name: String) {
+        let item = MKMapItem(location: CLLocation(latitude: c.latitude, longitude: c.longitude),
+                             address: nil)
+        item.name = "\(hike.name) — \(name.lowercased())"
+        item.openInMaps()
+    }
+
+    private func copy(_ text: String, key: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        withAnimation(.easeOut(duration: 0.15)) { copiedKey = key }
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            if copiedKey == key {
+                withAnimation(.easeIn(duration: 0.25)) { copiedKey = nil }
+            }
+        }
+    }
+
+    private func coordinateRow(_ icon: String, _ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: icon).frame(width: 18).foregroundStyle(.secondary)
+            Text(label).foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
+            Text(value.isEmpty ? "—" : value)
+                .font(.system(.body, design: .monospaced))
+                .textSelection(.enabled)
+            if let c = parseCoordinate(value) {
+                Button { openInMaps(c, name: label) } label: { Image(systemName: "map") }
+                    .buttonStyle(.borderless)
+                    .hoverHighlight()
+                    .help("Afficher dans Plans")
+                Button { copy(value, key: label) } label: {
+                    Image(systemName: copiedKey == label ? "checkmark" : "doc.on.doc")
+                        .foregroundStyle(copiedKey == label ? HoverTheme.color : Color.primary)
+                }
+                .buttonStyle(.borderless)
+                .hoverHighlight()
+                .help("Copier les coordonnées")
+
+                if copiedKey == label {
+                    Text("Copié")
+                        .font(.caption)
+                        .foregroundStyle(HoverTheme.color)
+                        .transition(.opacity)
                 }
             }
         }
