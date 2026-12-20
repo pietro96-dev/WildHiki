@@ -41,6 +41,6 @@ struct HoverSegmentedControl<Option: Hashable>: View {
 
     private func fill(isSelected: Bool, isHovered: Bool) -> Color {
         if isSelected { return HoverTheme.color }
-        return isHovered ? HoverTheme.color.opacity(0.2) : .clear
+        return isHovered ? HoverTheme.hoverFill : .clear
     }
 }

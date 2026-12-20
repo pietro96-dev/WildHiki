@@ -84,7 +84,7 @@ struct HikeDetailView: View {
                     Text("Profil d'altitude").font(.title3.bold())
                 }
                 ElevationProfileView(points: profile, hover: $hoverPoint)
-                    .frame(height: 170)
+                    .frame(height: 190)
             }
             .padding(14)
             .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
@@ -100,27 +100,28 @@ struct HikeDetailView: View {
                 Text("Photos et vidéos (\(files.count))").font(.title3.bold())
                 Spacer()
                 Button("Ajouter…", action: addMedia)
+                    .buttonStyle(.hover)
                 Button("Ouvrir le dossier") {
                     let url = store.folder(for: hike)
                     try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
                     NSWorkspace.shared.open(url)
                 }
+                .buttonStyle(.hover)
                 Button { reload() } label: { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(.hover)
+                    .help("Recharger les photos")
             }
 
             if !files.isEmpty {
                 HStack(spacing: 10) {
                     Text("Trier par").font(.caption)
-                    Picker("Tri", selection: $mediaSort) {
-                        ForEach(MediaSort.allCases) { Text($0.shortLabel).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
-                    .help("Nom du fichier ou date de prise de vue")
+                    HoverSegmentedControl(options: MediaSort.allCases, selection: $mediaSort) { $0.shortLabel }
+                        .frame(width: 130)
+                        .help("Nom du fichier ou date de prise de vue")
                     Spacer()
                     Image(systemName: "photo").imageScale(.small)
-                    Slider(value: $thumbSize, in: 90...240).frame(width: 140)
+                    HoverSlider(value: $thumbSize, range: 90...240)
+                        .frame(width: 140)
                     Image(systemName: "photo").imageScale(.large)
                 }
                 .foregroundStyle(.secondary)

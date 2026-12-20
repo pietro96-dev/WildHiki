@@ -2,6 +2,7 @@ import SwiftUI
 
 enum HoverTheme {
     static let color = Color("AccentColor")
+    static let hoverFill = Color.primary.opacity(0.08)
 }
 
 struct HoverHighlight: ViewModifier {
@@ -12,7 +13,7 @@ struct HoverHighlight: ViewModifier {
             .padding(5)
             .background(
                 RoundedRectangle(cornerRadius: 6)
-                    .fill(HoverTheme.color.opacity(isHovering ? 0.2 : 0))
+                    .fill(isHovering ? HoverTheme.hoverFill : Color.clear)
             )
             .contentShape(RoundedRectangle(cornerRadius: 6))
             .onHover { isHovering = $0 }
