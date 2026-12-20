@@ -330,7 +330,7 @@ struct HikeDetailView: View {
             }
 
             VStack(alignment: .leading, spacing: 10) {
-                detail(hike.weatherIcon, "Météo", hike.weather)
+                detail(hike.weatherIcon, "Météo", hike.weather, iconColor: weatherColor)
                 detail("person.2", "Avec", hike.companions)
                 if !hike.isPlanned {
                     detail("pawprint.fill", "Marmottes", hike.marmots ? "Observées" : "Non vues")
@@ -421,12 +421,25 @@ struct HikeDetailView: View {
         }
     }
 
-    private func detail(_ icon: String, _ label: String, _ value: String) -> some View {
+    private func detail(_ icon: String, _ label: String, _ value: String,
+                        iconColor: Color? = nil) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: icon).frame(width: 18).foregroundStyle(.secondary)
+            Image(systemName: icon)
+                .frame(width: 18)
+                .foregroundStyle(iconColor ?? Color.secondary)
             Text(label).foregroundStyle(.secondary).frame(width: 110, alignment: .leading)
             Text(value.isEmpty ? "—" : value).textSelection(.enabled)
         }
+    }
+    
+    private var weatherColor: Color {
+        let icon = hike.weatherIcon
+        if icon.contains("bolt") { return .purple }
+        if icon.contains("snow") { return .teal }
+        if icon.contains("rain") || icon.contains("drizzle") || icon.contains("heavy") { return .blue }
+        if icon.contains("sun") { return .orange }
+        if icon.contains("cloud") || icon.contains("fog") { return .gray }
+        return .secondary
     }
 }
 
