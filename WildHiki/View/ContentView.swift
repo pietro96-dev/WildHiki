@@ -389,7 +389,7 @@ struct ContentView: View {
         }
         .padding(.horizontal, 10).padding(.vertical, 6)
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.gray.opacity(0.25)))
+        .hoverBorder(isActive: searchFocused)
     }
     
     private var searchRow: some View {
@@ -464,8 +464,8 @@ struct ContentView: View {
                 Image(systemName: "chart.bar.xaxis")
             }
             .buttonStyle(.borderless)
-            .hoverHighlight()
             .help("Bilan : statistiques de tes randonnées")
+            .hoverHighlight()
 
             backupMenu
         }

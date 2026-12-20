@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum HoverTheme {
-    static let color = Color.green
+    static let color = Color("AccentColor")
 }
 
 struct HoverHighlight: ViewModifier {
@@ -20,7 +20,32 @@ struct HoverHighlight: ViewModifier {
     }
 }
 
+struct HoverBorder: ViewModifier {
+    var cornerRadius: CGFloat = 8
+    var isActive = false
+    @State private var isHovering = false
+
+    private var highlighted: Bool { isHovering || isActive }
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .strokeBorder(
+                        highlighted ? HoverTheme.color : Color.gray.opacity(0.25),
+                        lineWidth: highlighted ? 1.5 : 1
+                    )
+            )
+            .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
+            .onHover { isHovering = $0 }
+    }
+}
+
 extension View {
+    func hoverBorder(cornerRadius: CGFloat = 8, isActive: Bool = false) -> some View {
+        modifier(HoverBorder(cornerRadius: cornerRadius, isActive: isActive))
+    }
+    
     func hoverHighlight() -> some View {
         modifier(HoverHighlight())
     }
