@@ -1,12 +1,10 @@
 import SwiftUI
 import QuickLookThumbnailing
-import AVKit
 import MapKit
 
 struct HikeDetailView: View {
     @EnvironmentObject var store: HikeStore
     let hike: Hike
-    var onEdit: () -> Void
 
     @State private var files: [URL] = []
     @State private var viewerIndex: Int?

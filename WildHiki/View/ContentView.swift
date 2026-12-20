@@ -283,7 +283,7 @@ struct ContentView: View {
     @ViewBuilder
     private var detailView: some View {
         if let hike = store.hikes.first(where: { $0.id == selection }) {
-            HikeDetailView(hike: hike) { editing = hike }
+            HikeDetailView(hike: hike)
                 .id(hike.id)
                 .toolbar {
                     ToolbarItemGroup {
