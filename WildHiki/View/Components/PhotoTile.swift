@@ -29,7 +29,11 @@ struct PhotoTile: View {
                         .shadow(radius: 3)
                 }
             }
-            .clipped()
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(Color.primary.opacity(0.08))
+            )
             .contentShape(Rectangle())
             .onHover { isHovering = $0 }
             .animation(.easeOut(duration: 0.2), value: isHovering)

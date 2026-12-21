@@ -24,7 +24,7 @@ struct HikeDetailView: View {
     @State private var copiedKey: String?
 
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: thumbSize, maximum: thumbSize + 30), spacing: 0)]
+        [GridItem(.adaptive(minimum: thumbSize, maximum: thumbSize + 30), spacing: 2)]
     }
 
     var body: some View {
@@ -133,7 +133,7 @@ struct HikeDetailView: View {
                     .frame(maxWidth: .infinity, minHeight: 120)
                     .background(RoundedRectangle(cornerRadius: 8).strokeBorder(style: StrokeStyle(dash: [5])))
             } else {
-                LazyVGrid(columns: columns, spacing: 0) {
+                LazyVGrid(columns: columns, spacing: 2) {
                     ForEach(Array(files.enumerated()), id: \.element) { i, url in
                         mediaCell(i, url)
                     }
@@ -322,7 +322,7 @@ struct HikeDetailView: View {
 
     private var infoGrid: some View {
         VStack(alignment: .leading, spacing: 16) {
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: thumbSize, maximum: thumbSize + 30), spacing: 8)], spacing: 10) {
                 StatTile(icon: "point.topleft.down.to.point.bottomright.curvepath",
                          label: "Distance", value: hike.distanceText, color: .blue)
                 StatTile(icon: "clock", label: "Durée", value: hike.durationText, color: .gray)
