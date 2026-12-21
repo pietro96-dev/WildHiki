@@ -15,8 +15,12 @@ struct StatTile: View {
                 .background(color.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(label).font(.caption).foregroundStyle(.secondary)
-                Text(value).font(.title3.bold()).monospacedDigit()
+                Text(label)
+                    .font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                Text(value)
+                    .font(.title3.bold()).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.6)
             }
             Spacer(minLength: 0)
         }

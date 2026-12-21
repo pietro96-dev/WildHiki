@@ -322,7 +322,7 @@ struct HikeDetailView: View {
 
     private var infoGrid: some View {
         VStack(alignment: .leading, spacing: 16) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: thumbSize, maximum: thumbSize + 30), spacing: 8)], spacing: 10) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                 StatTile(icon: "point.topleft.down.to.point.bottomright.curvepath",
                          label: "Distance", value: hike.distanceText, color: .blue)
                 StatTile(icon: "clock", label: "Durée", value: hike.durationText, color: .gray)
