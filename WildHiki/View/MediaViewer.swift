@@ -15,6 +15,7 @@ struct MediaViewer: View {
     @State private var committedOffset: CGSize = .zero
     @State private var loadTask: Task<Void, Never>?
     @State private var shownURL: URL?
+    @State private var cache: [URL: NSImage] = [:]
 
     init(files: [URL], index: Binding<Int?>) {
         _items = State(initialValue: files)
@@ -233,15 +234,41 @@ struct MediaViewer: View {
             player?.play()
             return
         }
+        if let cached = cache[url] {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                image = cached
+                shownURL = url
+            }
+            prefetchNeighbors()
+            return
+        }
         loadTask = Task {
             let loaded = await Task.detached(priority: .userInitiated) {
                 downsampledImage(at: url, maxPixel: 4096)
             }.value
             if !Task.isCancelled {
+                if let loaded { cache[url] = loaded }
                 withAnimation(.easeInOut(duration: 0.2)) {
                     image = loaded
                     shownURL = url
                 }
+                prefetchNeighbors()
+            }
+        }
+    }
+    
+    private func prefetchNeighbors() {
+        guard items.count > 1 else { return }
+        let neighbors = [-1, 1]
+            .map { items[(current + $0 + items.count) % items.count] }
+            .filter { !videoExtensions.contains($0.pathExtension.lowercased()) }
+        cache = cache.filter { neighbors.contains($0.key) || $0.key == url }
+        for u in neighbors where cache[u] == nil {
+            Task {
+                let img = await Task.detached(priority: .utility) {
+                    downsampledImage(at: u, maxPixel: 4096)
+                }.value
+                if let img { cache[u] = img }
             }
         }
     }
