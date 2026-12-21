@@ -1,0 +1,80 @@
+import Foundation
+import AVFoundation
+import ImageIO
+
+struct InfoRow: Identifiable {
+    let label: String
+    let value: String
+    var id: String { label }
+}
+
+nonisolated func readMetadata(for url: URL, isVideo: Bool) async -> [InfoRow] {
+    var rows = [InfoRow(label: "Nom", value: url.lastPathComponent)]
+
+    if isVideo {
+        let asset = AVURLAsset(url: url)
+        if let d = try? await asset.load(.duration), d.seconds.isFinite {
+            let s = Int(d.seconds.rounded())
+            rows.append(InfoRow(label: "Durée", value: String(format: "%d:%02d", s / 60, s % 60)))
+        }
+        if let track = try? await asset.loadTracks(withMediaType: .video).first {
+            if let size = try? await track.load(.naturalSize),
+               let t = try? await track.load(.preferredTransform) {
+                let r = size.applying(t)
+                rows.append(InfoRow(label: "Dimensions",
+                                    value: "\(Int(abs(r.width))) × \(Int(abs(r.height))) px"))
+            }
+            if let fps = try? await track.load(.nominalFrameRate), fps > 0 {
+                rows.append(InfoRow(label: "Fréquence", value: "\(Int(fps.rounded())) images/s"))
+            }
+        }
+    } else if let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any] {
+        if let w = p[kCGImagePropertyPixelWidth] as? Int, let h = p[kCGImagePropertyPixelHeight] as? Int {
+            rows.append(InfoRow(label: "Dimensions", value: "\(w) × \(h) px"))
+        }
+        let tiff = p[kCGImagePropertyTIFFDictionary] as? [CFString: Any] ?? [:]
+        let exif = p[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
+
+        let make = tiff[kCGImagePropertyTIFFMake] as? String ?? ""
+        let model = tiff[kCGImagePropertyTIFFModel] as? String ?? ""
+        let camera = model.hasPrefix(make) ? model : "\(make) \(model)"
+        if !camera.trimmingCharacters(in: .whitespaces).isEmpty {
+            rows.append(InfoRow(label: "Appareil", value: camera.trimmingCharacters(in: .whitespaces)))
+        }
+        if let lens = exif[kCGImagePropertyExifLensModel] as? String {
+            rows.append(InfoRow(label: "Objectif", value: lens))
+        }
+
+        var settings: [String] = []
+        if let f = exif[kCGImagePropertyExifFNumber] as? Double {
+            settings.append("ƒ/\(String(format: "%.1f", f))")
+        }
+        if let t = exif[kCGImagePropertyExifExposureTime] as? Double, t > 0 {
+            settings.append(t < 1 ? "1/\(Int((1 / t).rounded())) s" : "\(t) s")
+        }
+        if let iso = (exif[kCGImagePropertyExifISOSpeedRatings] as? [Int])?.first {
+            settings.append("ISO \(iso)")
+        }
+        if let mm = exif[kCGImagePropertyExifFocalLength] as? Double {
+            settings.append("\(Int(mm.rounded())) mm")
+        }
+        if !settings.isEmpty {
+            rows.append(InfoRow(label: "Réglages", value: settings.joined(separator: " · ")))
+        }
+
+        if let gps = p[kCGImagePropertyGPSDictionary] as? [CFString: Any],
+           var lat = gps[kCGImagePropertyGPSLatitude] as? Double,
+           var lon = gps[kCGImagePropertyGPSLongitude] as? Double {
+            if (gps[kCGImagePropertyGPSLatitudeRef] as? String) == "S" { lat = -lat }
+            if (gps[kCGImagePropertyGPSLongitudeRef] as? String) == "W" { lon = -lon }
+            rows.append(InfoRow(label: "Position", value: String(format: "%.5f, %.5f", lat, lon)))
+        }
+    }
+
+    if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize {
+        rows.append(InfoRow(label: "Poids",
+                            value: ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)))
+    }
+    return rows
+}

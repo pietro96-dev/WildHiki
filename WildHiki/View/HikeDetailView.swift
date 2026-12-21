@@ -65,7 +65,9 @@ struct HikeDetailView: View {
         .task(id: hike.gpxFile) { await loadRoute() }
         .sheet(isPresented: Binding(get: { viewerIndex != nil }, set: { if !$0 { viewerIndex = nil } }),
                onDismiss: reload) {
-            MediaViewer(files: files, index: $viewerIndex)
+            MediaViewer(files: files, index: $viewerIndex,
+                        isCover: { hike.coverFile == $0.lastPathComponent },
+                        onToggleCover: { toggleCover($0) })
         }
     }
 
@@ -148,6 +150,13 @@ struct HikeDetailView: View {
             return name == hike.coverFile
         }
         return name == autoCover
+    }
+    
+    private func toggleCover(_ url: URL) {
+        let name = url.lastPathComponent
+        var h = hike
+        h.coverFile = (hike.coverFile == name) ? "" : name
+        store.update(h)
     }
 
     private func mediaCell(_ i: Int, _ url: URL) -> some View {

@@ -16,10 +16,19 @@ struct MediaViewer: View {
     @State private var loadTask: Task<Void, Never>?
     @State private var shownURL: URL?
     @State private var cache: [URL: NSImage] = [:]
+    let isCover: (URL) -> Bool
+    let onToggleCover: (URL) -> Void
+    @State private var showInfo = false
+    @State private var infoRows: [InfoRow] = []
+    @State private var infoTask: Task<Void, Never>?
 
-    init(files: [URL], index: Binding<Int?>) {
+    init(files: [URL], index: Binding<Int?>,
+         isCover: @escaping (URL) -> Bool,
+         onToggleCover: @escaping (URL) -> Void) {
         _items = State(initialValue: files)
         _index = index
+        self.isCover = isCover
+        self.onToggleCover = onToggleCover
     }
 
     private var current: Int { min(max(index ?? 0, 0), max(items.count - 1, 0)) }
@@ -40,6 +49,7 @@ struct MediaViewer: View {
             strip
         }
         .background(Color.black)
+        .background(shortcuts)
         .confirmationDialog("Mettre ce fichier à la corbeille ?",
                             isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Mettre à la corbeille", role: .destructive, action: deleteCurrent)
@@ -48,8 +58,9 @@ struct MediaViewer: View {
             Text(url?.lastPathComponent ?? "")
         }
         .frame(width: viewerSize.width, height: viewerSize.height)
-        .onAppear(perform: loadCurrent)
-        .onChange(of: index) { loadCurrent() }
+        .onAppear { loadCurrent(); loadInfo() }
+        .onChange(of: index) { loadCurrent(); loadInfo() }
+        .onChange(of: showInfo) { loadInfo() }
         .onDisappear {
             player?.pause()
             loadTask?.cancel()
@@ -68,9 +79,12 @@ struct MediaViewer: View {
             .clipped()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .leading) { navButton("chevron.left.circle.fill", -1, .leftArrow) }
-        .overlay(alignment: .trailing) { navButton("chevron.right.circle.fill", 1, .rightArrow) }
+        .overlay(alignment: .leading) { navButton("chevron.left", -1, .leftArrow) }
+        .overlay(alignment: .trailing) { navButton("chevron.right", 1, .rightArrow) }
         .overlay(alignment: .top) { topBar }
+        .overlay(alignment: .topTrailing) {
+            if showInfo { infoPanel }
+        }
     }
 
     @ViewBuilder
@@ -134,6 +148,53 @@ struct MediaViewer: View {
         offset = .zero
         committedOffset = .zero
     }
+    
+    private func zoomBy(_ factor: CGFloat) {
+        guard !isVideo else { return }
+        withAnimation(.easeInOut(duration: 0.15)) {
+            zoom = min(8, max(1, zoom * factor))
+            committedZoom = zoom
+            if zoom <= 1.01 { resetZoom() }
+        }
+    }
+
+    private func togglePlayback() {
+        guard let player else { return }
+        if player.timeControlStatus == .playing { player.pause() } else { player.play() }
+    }
+    
+    private func toggleInfo() {
+        withAnimation(.easeOut(duration: 0.15)) { showInfo.toggle() }
+    }
+
+    private func loadInfo() {
+        infoTask?.cancel()
+        guard showInfo, let url else { return }
+        let video = isVideo
+        let date = dateText
+        infoTask = Task {
+            var rows = await Task.detached {
+                await readMetadata(for: url, isVideo: video)
+            }.value
+            if !date.isEmpty {
+                rows.insert(InfoRow(label: "Date", value: date), at: min(1, rows.count))
+            }
+            if !Task.isCancelled { infoRows = rows }
+        }
+    }
+    
+    private var shortcuts: some View {
+        Group {
+            Button("") { togglePlayback() }.keyboardShortcut(.space, modifiers: [])
+            Button("") { zoomBy(1.25) }.keyboardShortcut("+", modifiers: [])
+            Button("") { zoomBy(1.25) }.keyboardShortcut("=", modifiers: [])
+            Button("") { zoomBy(0.8) }.keyboardShortcut("-", modifiers: [])
+            Button("") { toggleInfo() }.keyboardShortcut("i", modifiers: [])
+        }
+        .opacity(0)
+        .allowsHitTesting(false)
+        .frame(width: 0, height: 0)
+    }
 
     // MARK: Barre du haut
 
@@ -151,36 +212,73 @@ struct MediaViewer: View {
             .foregroundStyle(.white)
 
             HStack {
-                DeleteButton { confirmDelete = true }
-                    .keyboardShortcut(.delete, modifiers: .command)
-                Spacer()
-                Button { index = nil } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
-                        Text("Fermer").font(.system(size: 13, weight: .medium))
-                    }
-                    .padding(.horizontal, 14).padding(.vertical, 7)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.25), lineWidth: 0.5))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.25), radius: 4, y: 1)
+                ViewerIconButton(icon: "trash", help: "Mettre à la corbeille (⌘⌫)", hoverColor: .red) {
+                    confirmDelete = true
                 }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.cancelAction)
-                .help("Fermer (Échap)")
+                .keyboardShortcut(.delete, modifiers: .command)
+
+                Spacer()
+
+                HStack(spacing: 8) {
+                    if !isVideo, let url {
+                        let active = isCover(url)
+                        ViewerIconButton(
+                            icon: active ? "star.fill" : "star",
+                            help: active ? "Revenir à la couverture automatique"
+                                         : "Définir comme photo de couverture",
+                            hoverColor: .yellow,
+                            activeColor: active ? .yellow : nil
+                        ) {
+                            onToggleCover(url)
+                        }
+                    }
+
+                    ViewerIconButton(
+                        icon: showInfo ? "info.circle.fill" : "info.circle",
+                        help: showInfo ? "Masquer les informations (I)" : "Afficher les informations du média (I)"
+                    ) {
+                        toggleInfo()
+                    }
+
+                    ViewerIconButton(icon: "xmark", help: "Fermer (Échap)") {
+                        index = nil
+                    }
+                    .keyboardShortcut(.cancelAction)
+                }
             }
         }
         .padding(14)
     }
+    
+    private var infoPanel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Informations").font(.headline)
+            ForEach(infoRows) { row in
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(row.label).font(.caption).foregroundStyle(.white.opacity(0.6))
+                    Text(row.value).font(.callout).textSelection(.enabled)
+                }
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(14)
+        .frame(width: 280, alignment: .leading)
+        .background(Color.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.white.opacity(0.15), lineWidth: 0.5))
+        .padding(.trailing, 14)
+        .padding(.top, 62)
+        .transition(.opacity)
+    }
 
     private func navButton(_ icon: String, _ delta: Int, _ key: KeyEquivalent) -> some View {
-        Button {
+        ViewerIconButton(
+            icon: icon,
+            help: delta < 0 ? "Média précédent (←)" : "Média suivant (→)",
+            size: 40
+        ) {
             guard !items.isEmpty else { return }
             index = (current + delta + items.count) % items.count
-        } label: {
-            Image(systemName: icon).font(.system(size: 36)).foregroundStyle(.white.opacity(0.8))
         }
-        .buttonStyle(.plain)
         .keyboardShortcut(key, modifiers: [])
         .padding()
     }
@@ -289,38 +387,10 @@ struct MediaViewer: View {
     }
 }
 
-nonisolated private func downsampledImage(at url: URL, maxPixel: CGFloat) -> NSImage? {
-    let sourceOptions: [CFString: Any] = [kCGImageSourceShouldCache: false]
-    guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions as CFDictionary) else {
-        return nil
-    }
-    let options: [CFString: Any] = [
-        kCGImageSourceCreateThumbnailFromImageAlways: true,
-        kCGImageSourceCreateThumbnailWithTransform: true,
-        kCGImageSourceShouldCacheImmediately: true,
-        kCGImageSourceThumbnailMaxPixelSize: maxPixel
-    ]
-    guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
-        return nil
-    }
-    return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
-}
-
-struct DeleteButton: View {
-    var action: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "trash")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white)
-                .frame(width: 28, height: 28)
-                .background(Circle().fill(Color.red.opacity(hovering ? 1 : 0.85)))
-                .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .help("Mettre à la corbeille (⌘⌫)")
+private struct ViewerPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.9 : 1)
+            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
     }
 }
