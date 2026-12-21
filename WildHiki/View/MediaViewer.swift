@@ -1,5 +1,6 @@
 import SwiftUI
 import AVKit
+import ImageIO
 
 struct MediaViewer: View {
     @State private var items: [URL]
@@ -12,6 +13,7 @@ struct MediaViewer: View {
     @State private var committedZoom: CGFloat = 1
     @State private var offset: CGSize = .zero
     @State private var committedOffset: CGSize = .zero
+    @State private var loadTask: Task<Void, Never>?
 
     init(files: [URL], index: Binding<Int?>) {
         _items = State(initialValue: files)
@@ -46,7 +48,10 @@ struct MediaViewer: View {
         .frame(width: viewerSize.width, height: viewerSize.height)
         .onAppear(perform: loadCurrent)
         .onChange(of: index) { loadCurrent() }
-        .onDisappear { player?.pause() }
+        .onDisappear {
+            player?.pause()
+            loadTask?.cancel()
+        }
     }
 
     // MARK: Zone principale
@@ -208,22 +213,28 @@ struct MediaViewer: View {
     // MARK: Chargement et suppression
 
     private func loadCurrent() {
+        loadTask?.cancel()
         resetZoom()
         player?.pause()
         player = nil
-        image = nil
         dateText = ""
-        guard let url else { return }
+        guard let url else { image = nil; return }
 
         let d = HikeStore.captureDate(of: url)
         if d.timeIntervalSince1970 > 0 {
             dateText = d.shortDateTimeText
         }
         if isVideo {
+            image = nil
             player = AVPlayer(url: url)
             player?.play()
-        } else {
-            image = NSImage(contentsOf: url)
+            return
+        }
+        loadTask = Task {
+            let loaded = await Task.detached(priority: .userInitiated) {
+                downsampledImage(at: url, maxPixel: 4096)
+            }.value
+            if !Task.isCancelled { image = loaded }
         }
     }
 
@@ -241,6 +252,23 @@ struct MediaViewer: View {
             if unchanged { loadCurrent() }
         }
     }
+}
+
+nonisolated private func downsampledImage(at url: URL, maxPixel: CGFloat) -> NSImage? {
+    let sourceOptions: [CFString: Any] = [kCGImageSourceShouldCache: false]
+    guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions as CFDictionary) else {
+        return nil
+    }
+    let options: [CFString: Any] = [
+        kCGImageSourceCreateThumbnailFromImageAlways: true,
+        kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceShouldCacheImmediately: true,
+        kCGImageSourceThumbnailMaxPixelSize: maxPixel
+    ]
+    guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+        return nil
+    }
+    return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
 }
 
 struct DeleteButton: View {
