@@ -14,6 +14,7 @@ struct MediaViewer: View {
     @State private var offset: CGSize = .zero
     @State private var committedOffset: CGSize = .zero
     @State private var loadTask: Task<Void, Never>?
+    @State private var shownURL: URL?
 
     init(files: [URL], index: Binding<Int?>) {
         _items = State(initialValue: files)
@@ -102,6 +103,8 @@ struct MediaViewer: View {
                         }
                     }
             }
+            .id(shownURL)
+            .transition(.opacity)
         }
     }
 
@@ -234,7 +237,12 @@ struct MediaViewer: View {
             let loaded = await Task.detached(priority: .userInitiated) {
                 downsampledImage(at: url, maxPixel: 4096)
             }.value
-            if !Task.isCancelled { image = loaded }
+            if !Task.isCancelled {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    image = loaded
+                    shownURL = url
+                }
+            }
         }
     }
 
