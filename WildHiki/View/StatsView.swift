@@ -5,7 +5,9 @@ struct StatsView: View {
     @EnvironmentObject var store: HikeStore
     @Environment(\.dismiss) private var dismiss
     @State private var year: Int?
+    private var periodOptions: [Int?] { [nil] + years.map { Optional($0) } }
     @State private var metric: Metric = .distance
+    @State private var hoveredLabel: String?
 
     enum Metric: String, CaseIterable, Identifiable {
         case distance = "Distance (km)"
@@ -43,7 +45,7 @@ struct StatsView: View {
     }
     private var barWidth: MarkDimension { buckets.count > 3 ? .automatic : .fixed(60) }
 
-
+    private var maxValue: Double { buckets.map(\.value).max() ?? 0 }
     private var buckets: [Bucket] {
         if let year {
             return (1...12).map { m in
@@ -91,29 +93,29 @@ struct StatsView: View {
     }
 
     private var header: some View {
-        HStack {
+        HStack(spacing: 10) {
             Label("Bilan", systemImage: "chart.bar.xaxis").font(.title2.bold())
             Spacer()
-            Picker("Période", selection: $year) {
-                Text("Toutes les années").tag(Int?.none)
-                ForEach(years, id: \.self) { y in
-                    Text(String(y)).tag(Optional(y))
-                }
+            HoverMenu(options: periodOptions, selection: $year, icon: "calendar") { y in
+                y.map { String($0) } ?? "Toutes les années"
             }
-            .frame(width: 200)
-            Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction)
+            .help("Choisir la période")
+            ViewerIconButton(icon: "xmark", help: "Fermer (Échap)", hoverColor: .primary, onLight: true) {
+                dismiss()
+            }
+            .keyboardShortcut(.cancelAction)
         }
         .padding(16)
     }
 
     private var tiles: some View {
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-            StatTile(icon: "figure.hiking", label: "Sorties", value: "\(selected.count)")
+            StatTile(icon: "figure.hiking", label: "Sorties", value: "\(selected.count)", color: .indigo)
             StatTile(icon: "point.topleft.down.to.point.bottomright.curvepath", label: "Distance totale",
-                     value: "\(numberText(totalKm, maxDecimals: 2)) km")
+                     value: "\(numberText(totalKm, maxDecimals: 2)) km", color: .blue)
             StatTile(icon: "arrow.up.right", label: "Dénivelé + total",
                      value: "\(numberText(totalAscent, maxDecimals: 1)) m")
-            StatTile(icon: "clock", label: "Durée totale", value: durationString(totalMinutes))
+            StatTile(icon: "clock", label: "Durée totale", value: durationString(totalMinutes), color: .gray)
         }
     }
 
@@ -131,8 +133,22 @@ struct StatsView: View {
             }
             Chart(buckets) { b in
                 BarMark(x: .value("Période", b.label), y: .value(metric.rawValue, b.value), width: barWidth)
-                    .foregroundStyle(Color.accentColor.gradient)
+                    .foregroundStyle(HoverTheme.color.gradient)
+                    .opacity(hoveredLabel == nil || hoveredLabel == b.label ? 1 : 0.4)
+                    .annotation(position: .top, spacing: 4) {
+                        if b.value > 0 {
+                            let isHovered = hoveredLabel == b.label
+                            Text(numberText(b.value, maxDecimals: metric == .distance ? 1 : 0))
+                                .font(.caption2.weight(isHovered ? .bold : .semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(isHovered ? Color.primary : Color.secondary)
+                                .scaleEffect(isHovered ? 1.2 : 1)
+                        }
+                    }
             }
+            .chartXSelection(value: $hoveredLabel)
+            .animation(.easeOut(duration: 0.12), value: hoveredLabel)
+            .chartYScale(domain: 0...max(maxValue * 1.15, 1))
             .frame(height: 200)
         }
         .padding(14)
@@ -173,34 +189,43 @@ struct StatsView: View {
             Text("Records").font(.headline)
             HStack(alignment: .top, spacing: 10) {
                 if let h = selected.max(by: { $0.distanceKm < $1.distanceKm }) {
-                    recordTile("Plus longue distance", h, h.distanceText)
+                    recordTile("Plus longue distance", "point.topleft.down.to.point.bottomright.curvepath",
+                               .blue, h, h.distanceText)
                 }
                 if let h = selected.max(by: { $0.ascent < $1.ascent }) {
-                    recordTile("Plus gros dénivelé +", h, h.ascentText)
+                    recordTile("Plus gros dénivelé +", "arrow.up.right", HoverTheme.color, h, h.ascentText)
                 }
                 if let h = selected.max(by: { $0.durationMinutes < $1.durationMinutes }) {
-                    recordTile("Plus longue durée", h, h.durationText)
+                    recordTile("Plus longue durée", "clock", .gray, h, h.durationText)
                 }
             }
         }
     }
 
-    private func recordTile(_ title: String, _ h: Hike, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Image(systemName: "trophy").foregroundStyle(.orange)
-                Text(title).font(.caption).foregroundStyle(.secondary)
-                    .lineLimit(1)
+    private func recordTile(_ title: String, _ icon: String, _ color: Color,
+                            _ h: Hike, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(color)
+                    .frame(width: 30, height: 30)
+                    .background(color.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
+                Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Spacer(minLength: 0)
+                Image(systemName: "trophy.fill").font(.callout).foregroundStyle(.orange)
             }
-            Text(value).font(.title3.bold())
-            Text(h.name)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
+            Text(value)
+                .font(.title2.bold()).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.7)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(h.name).font(.callout).lineLimit(2).multilineTextAlignment(.leading)
+                Text(h.date.formatted(date: .abbreviated, time: .omitted))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
         .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 100, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 130, alignment: .topLeading)
         .background(Color.gray.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
     }
 }

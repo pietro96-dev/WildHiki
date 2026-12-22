@@ -6,6 +6,7 @@ struct ViewerIconButton: View {
     var hoverColor: Color = .white
     var activeColor: Color? = nil
     var size: CGFloat = 30
+    var onLight = false
     let action: () -> Void
     @State private var hovering = false
 
@@ -13,10 +14,16 @@ struct ViewerIconButton: View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(hovering ? hoverColor : (activeColor ?? Color.white.opacity(0.85)))
+                .foregroundStyle(hovering ? hoverColor : (activeColor ?? (onLight ? Color.primary.opacity(0.7) : Color.white.opacity(0.85))))
                 .frame(width: size, height: size)
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.2), lineWidth: 0.5))
+                .background {
+                    if onLight {
+                        Circle().fill(Color.gray.opacity(0.15))
+                    } else {
+                        Circle().fill(.ultraThinMaterial)
+                    }
+                }
+                .overlay(Circle().strokeBorder(onLight ? Color.primary.opacity(0.1) : Color.white.opacity(0.2), lineWidth: 0.5))
                 .shadow(color: hovering ? hoverColor.opacity(0.7) : .clear, radius: 3)
                 .scaleEffect(hovering ? 1.08 : 1)
         }
