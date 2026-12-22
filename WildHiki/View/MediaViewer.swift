@@ -1,41 +1,28 @@
 import SwiftUI
 import AVKit
-import ImageIO
 
 struct MediaViewer: View {
-    @State private var items: [URL]
+    @State private var model: MediaViewerModel
     @Binding var index: Int?
-    @State private var player: AVPlayer?
-    @State private var image: NSImage?
-    @State private var dateText = ""
     @State private var confirmDelete = false
-    @State private var zoom: CGFloat = 1
-    @State private var committedZoom: CGFloat = 1
-    @State private var offset: CGSize = .zero
-    @State private var committedOffset: CGSize = .zero
-    @State private var loadTask: Task<Void, Never>?
-    @State private var shownURL: URL?
-    @State private var cache = ImageCache()
     let isCover: (URL) -> Bool
     let onToggleCover: (URL) -> Void
-    @State private var showInfo = false
-    @State private var infoRows: [InfoRow] = []
-    @State private var infoTask: Task<Void, Never>?
 
     init(files: [URL], index: Binding<Int?>,
          isCover: @escaping (URL) -> Bool,
          onToggleCover: @escaping (URL) -> Void) {
-        _items = State(initialValue: files)
+        _model = State(initialValue: MediaViewerModel(files: files))
         _index = index
         self.isCover = isCover
         self.onToggleCover = onToggleCover
     }
 
+    private var items: [URL] { model.items }
     private var current: Int { min(max(index ?? 0, 0), max(items.count - 1, 0)) }
     private var url: URL? { items.indices.contains(current) ? items[current] : nil }
     private var isVideo: Bool {
         guard let url else { return false }
-        return videoExtensions.contains(url.pathExtension.lowercased())
+        return model.isVideo(url)
     }
 
     private var viewerSize: CGSize {
@@ -58,14 +45,15 @@ struct MediaViewer: View {
             Text(url?.lastPathComponent ?? "")
         }
         .frame(width: viewerSize.width, height: viewerSize.height)
-        .onAppear { loadCurrent(); loadInfo() }
-        .onChange(of: index) { loadCurrent(); loadInfo() }
-        .onChange(of: showInfo) { loadInfo() }
-        .onDisappear {
-            player?.pause()
-            loadTask?.cancel()
-            cache.removeAll()
-        }
+        .onAppear { reload() }
+        .onChange(of: index) { reload() }
+        .onChange(of: model.showInfo) { model.loadInfo(at: current) }
+        .onDisappear { model.stop() }
+    }
+
+    private func reload() {
+        model.load(at: current)
+        model.loadInfo(at: current)
     }
 
     // MARK: Zone principale
@@ -84,17 +72,17 @@ struct MediaViewer: View {
         .overlay(alignment: .trailing) { navButton("chevron.right", 1, .rightArrow) }
         .overlay(alignment: .top) { topBar }
         .overlay(alignment: .topTrailing) {
-            if showInfo { infoPanel }
+            if model.showInfo { infoPanel }
         }
     }
 
     @ViewBuilder
     private func mediaContent(size: CGSize) -> some View {
         if isVideo, let url {
-            VideoPlayer(player: player)
+            VideoPlayer(player: model.player)
                 .frame(width: size.width, height: size.height)
                 .id(url)
-        } else if let image {
+        } else if let image = model.image {
             ZStack {
                 Image(nsImage: image)
                     .resizable().scaledToFill()
@@ -104,93 +92,51 @@ struct MediaViewer: View {
                 Image(nsImage: image)
                     .resizable().scaledToFit()
                     .frame(width: size.width, height: size.height)
-                    .scaleEffect(zoom)
-                    .offset(offset)
+                    .scaleEffect(model.zoom)
+                    .offset(model.offset)
                     .gesture(magnify)
                     .simultaneousGesture(drag)
-                    .onTapGesture(count: 2) {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            if zoom > 1 {
-                                resetZoom()
-                            } else {
-                                zoom = 2.5
-                                committedZoom = 2.5
-                            }
-                        }
-                    }
+                    .onTapGesture(count: 2) { model.toggleDoubleTapZoom() }
             }
-            .id(shownURL)
+            .id(model.shownURL)
             .transition(.opacity)
         }
     }
 
     private var magnify: some Gesture {
         MagnifyGesture()
-            .onChanged { v in zoom = min(8, max(1, committedZoom * v.magnification)) }
+            .onChanged { v in
+                model.zoom = min(8, max(1, model.committedZoom * v.magnification))
+            }
             .onEnded { _ in
-                committedZoom = zoom
-                if zoom <= 1.01 { resetZoom() }
+                model.committedZoom = model.zoom
+                if model.zoom <= 1.01 { model.resetZoom() }
             }
     }
 
     private var drag: some Gesture {
         DragGesture()
             .onChanged { v in
-                guard zoom > 1 else { return }
-                offset = CGSize(width: committedOffset.width + v.translation.width,
-                                height: committedOffset.height + v.translation.height)
+                guard model.zoom > 1 else { return }
+                model.offset = CGSize(
+                    width: model.committedOffset.width + v.translation.width,
+                    height: model.committedOffset.height + v.translation.height)
             }
-            .onEnded { _ in committedOffset = offset }
+            .onEnded { _ in model.committedOffset = model.offset }
     }
 
-    private func resetZoom() {
-        zoom = 1
-        committedZoom = 1
-        offset = .zero
-        committedOffset = .zero
-    }
-    
     private func zoomBy(_ factor: CGFloat) {
         guard !isVideo else { return }
-        withAnimation(.easeInOut(duration: 0.15)) {
-            zoom = min(8, max(1, zoom * factor))
-            committedZoom = zoom
-            if zoom <= 1.01 { resetZoom() }
-        }
+        model.zoomBy(factor)
     }
 
-    private func togglePlayback() {
-        guard let player else { return }
-        if player.timeControlStatus == .playing { player.pause() } else { player.play() }
-    }
-    
-    private func toggleInfo() {
-        withAnimation(.easeOut(duration: 0.15)) { showInfo.toggle() }
-    }
-
-    private func loadInfo() {
-        infoTask?.cancel()
-        guard showInfo, let url else { return }
-        let video = isVideo
-        let date = dateText
-        infoTask = Task {
-            var rows = await Task.detached {
-                await readMetadata(for: url, isVideo: video)
-            }.value
-            if !date.isEmpty {
-                rows.insert(InfoRow(label: "Date", value: date), at: min(1, rows.count))
-            }
-            if !Task.isCancelled { infoRows = rows }
-        }
-    }
-    
     private var shortcuts: some View {
         Group {
-            Button("") { togglePlayback() }.keyboardShortcut(.space, modifiers: [])
+            Button("") { model.togglePlayback() }.keyboardShortcut(.space, modifiers: [])
             Button("") { zoomBy(1.25) }.keyboardShortcut("+", modifiers: [])
             Button("") { zoomBy(1.25) }.keyboardShortcut("=", modifiers: [])
             Button("") { zoomBy(0.8) }.keyboardShortcut("-", modifiers: [])
-            Button("") { toggleInfo() }.keyboardShortcut("i", modifiers: [])
+            Button("") { model.toggleInfo() }.keyboardShortcut("i", modifiers: [])
         }
         .opacity(0)
         .allowsHitTesting(false)
@@ -204,8 +150,8 @@ struct MediaViewer: View {
             VStack(spacing: 2) {
                 Text("\(current + 1) / \(items.count) · \(url?.lastPathComponent ?? "")")
                     .font(.callout)
-                if !dateText.isEmpty {
-                    Text(dateText).font(.caption).opacity(0.8)
+                if !model.dateText.isEmpty {
+                    Text(model.dateText).font(.caption).opacity(0.8)
                 }
             }
             .padding(.horizontal, 14).padding(.vertical, 6)
@@ -235,10 +181,11 @@ struct MediaViewer: View {
                     }
 
                     ViewerIconButton(
-                        icon: showInfo ? "info.circle.fill" : "info.circle",
-                        help: showInfo ? "Masquer les informations (I)" : "Afficher les informations du média (I)"
+                        icon: model.showInfo ? "info.circle.fill" : "info.circle",
+                        help: model.showInfo ? "Masquer les informations (I)"
+                                             : "Afficher les informations du média (I)"
                     ) {
-                        toggleInfo()
+                        model.toggleInfo()
                     }
 
                     ViewerIconButton(icon: "xmark", help: "Fermer (Échap)") {
@@ -250,11 +197,11 @@ struct MediaViewer: View {
         }
         .padding(14)
     }
-    
+
     private var infoPanel: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Informations").font(.headline)
-            ForEach(infoRows) { row in
+            ForEach(model.infoRows) { row in
                 VStack(alignment: .leading, spacing: 1) {
                     Text(row.label).font(.caption).foregroundStyle(.white.opacity(0.6))
                     Text(row.value).font(.callout).textSelection(.enabled)
@@ -313,76 +260,16 @@ struct MediaViewer: View {
         .background(Color.black)
     }
 
-    // MARK: Chargement et suppression
-
-    private func loadCurrent() {
-        loadTask?.cancel()
-        resetZoom()
-        player?.pause()
-        player = nil
-        dateText = ""
-        guard let url else { image = nil; return }
-
-        let d = HikeStore.captureDate(of: url)
-        if d.timeIntervalSince1970 > 0 {
-            dateText = d.shortDateTimeText
-        }
-        if isVideo {
-            image = nil
-            player = AVPlayer(url: url)
-            player?.play()
-            return
-        }
-        if let cached = cache[url] {
-            withAnimation(.easeInOut(duration: 0.2)) {
-                image = cached
-                shownURL = url
-            }
-            prefetchNeighbors()
-            return
-        }
-        loadTask = Task {
-            let loaded = await Task.detached(priority: .userInitiated) {
-                downsampledImage(at: url, maxPixel: 4096)
-            }.value
-            if !Task.isCancelled {
-                if let loaded { cache[url] = loaded }
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    image = loaded
-                    shownURL = url
-                }
-                prefetchNeighbors()
-            }
-        }
-    }
-    
-    private func prefetchNeighbors() {
-        guard items.count > 1 else { return }
-        let neighbors = [-1, 1]
-            .map { items[(current + $0 + items.count) % items.count] }
-            .filter { !videoExtensions.contains($0.pathExtension.lowercased()) }
-        for u in neighbors where cache[u] == nil {
-            Task {
-                let img = await Task.detached(priority: .utility) {
-                    downsampledImage(at: u, maxPixel: 4096)
-                }.value
-                if let img { cache[u] = img }
-            }
-        }
-    }
+    // MARK: Suppression
 
     private func deleteCurrent() {
-        guard let url else { return }
-        player?.pause()
-        try? FileManager.default.trashItem(at: url, resultingItemURL: nil)
-        items.remove(at: current)
-        if items.isEmpty {
-            index = nil
-        } else {
-            let newIndex = min(current, items.count - 1)
-            let unchanged = (index == newIndex)
-            index = newIndex
-            if unchanged { loadCurrent() }
+        guard url != nil else { return }
+        let old = index
+        let newIndex = model.trashItem(at: current)
+        index = newIndex
+        if let newIndex, old == newIndex {
+            model.load(at: newIndex)
+            model.loadInfo(at: newIndex)
         }
     }
 }
