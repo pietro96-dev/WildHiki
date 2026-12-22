@@ -20,9 +20,17 @@ struct ViewerIconButton: View {
                 .shadow(color: hovering ? hoverColor.opacity(0.7) : .clear, radius: 3)
                 .scaleEffect(hovering ? 1.08 : 1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ViewerPressStyle())
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: hovering)
         .help(help)
+    }
+}
+
+struct ViewerPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.9 : 1)
+            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
     }
 }

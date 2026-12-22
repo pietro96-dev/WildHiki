@@ -15,7 +15,7 @@ struct MediaViewer: View {
     @State private var committedOffset: CGSize = .zero
     @State private var loadTask: Task<Void, Never>?
     @State private var shownURL: URL?
-    @State private var cache: [URL: NSImage] = [:]
+    @State private var cache = ImageCache()
     let isCover: (URL) -> Bool
     let onToggleCover: (URL) -> Void
     @State private var showInfo = false
@@ -64,6 +64,7 @@ struct MediaViewer: View {
         .onDisappear {
             player?.pause()
             loadTask?.cancel()
+            cache.removeAll()
         }
     }
 
@@ -360,7 +361,6 @@ struct MediaViewer: View {
         let neighbors = [-1, 1]
             .map { items[(current + $0 + items.count) % items.count] }
             .filter { !videoExtensions.contains($0.pathExtension.lowercased()) }
-        cache = cache.filter { neighbors.contains($0.key) || $0.key == url }
         for u in neighbors where cache[u] == nil {
             Task {
                 let img = await Task.detached(priority: .utility) {
@@ -384,13 +384,5 @@ struct MediaViewer: View {
             index = newIndex
             if unchanged { loadCurrent() }
         }
-    }
-}
-
-private struct ViewerPressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.9 : 1)
-            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
     }
 }
