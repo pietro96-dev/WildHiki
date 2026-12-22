@@ -2,12 +2,88 @@ import SwiftUI
 import MapKit
 
 final class RouteAnnotation: MKPointAnnotation {
-    enum Kind { case start, end, startEnd, km(Int), cursor }
+    enum Kind { case start, end, startEnd, km(Int), cursor, summit }
     var kind: Kind = .start
+    var timeText: String?
+    var labelText: String?
     var isCursor: Bool { if case .cursor = kind { return true }; return false }
     var isKm: Bool { if case .km = kind { return true }; return false }
-    var timeText: String?
 }
+
+final class RouteCasing: MKPolyline {}
+
+final class HoverMapView: MKMapView {
+    var onMove: ((CGPoint?) -> Void)?
+    private var area: NSTrackingArea?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let area { removeTrackingArea(area) }
+        let a = NSTrackingArea(rect: .zero,
+                               options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+                               owner: self, userInfo: nil)
+        addTrackingArea(a)
+        area = a
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)
+        onMove?(convert(event.locationInWindow, from: nil))
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        onMove?(nil)
+    }
+}
+
+// MARK: - Dessin des pastilles
+
+nonisolated private func pillSize(_ text: String) -> NSSize {
+    let font = NSFont.systemFont(ofSize: 11, weight: .bold)
+    let w = (text as NSString).size(withAttributes: [.font: font]).width
+    return NSSize(width: ceil(w) + 16, height: 20)
+}
+
+nonisolated private func drawPill(_ text: String, in rect: NSRect, stroke: NSColor) {
+    let attrs: [NSAttributedString.Key: Any] = [
+        .font: NSFont.systemFont(ofSize: 11, weight: .bold),
+        .foregroundColor: NSColor.darkGray
+    ]
+    let label = text as NSString
+    let size = label.size(withAttributes: attrs)
+    let path = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5),
+                            xRadius: rect.height / 2, yRadius: rect.height / 2)
+    NSColor.white.withAlphaComponent(0.95).setFill()
+    path.fill()
+    stroke.setStroke()
+    path.lineWidth = 1
+    path.stroke()
+    label.draw(at: NSPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2),
+               withAttributes: attrs)
+}
+
+nonisolated private func labeledDotImage(_ text: String, color: NSColor) -> NSImage {
+    let pill = pillSize(text)
+    let dot: CGFloat = 18
+    let gap: CGFloat = 4
+    let half = pill.height + gap + dot / 2
+    let size = NSSize(width: max(pill.width, dot), height: half * 2)
+    return NSImage(size: size, flipped: false) { rect in
+        let cy = rect.midY
+        let dotRect = NSRect(x: rect.midX - dot / 2, y: cy - dot / 2, width: dot, height: dot)
+        NSColor.white.setFill()
+        NSBezierPath(ovalIn: dotRect).fill()
+        color.setFill()
+        NSBezierPath(ovalIn: dotRect.insetBy(dx: 3, dy: 3)).fill()
+        let pillRect = NSRect(x: rect.midX - pill.width / 2, y: cy + dot / 2 + gap,
+                              width: pill.width, height: pill.height)
+        drawPill(text, in: pillRect, stroke: color.withAlphaComponent(0.8))
+        return true
+    }
+}
+
+// MARK: - Carte
 
 struct RouteMapView: NSViewRepresentable {
     let coordinates: [CLLocationCoordinate2D]
@@ -15,17 +91,34 @@ struct RouteMapView: NSViewRepresentable {
     let style: RouteMapStyle
     let recenter: Int
     let highlight: CLLocationCoordinate2D?
+    var highlightLabel: String? = nil
+    var lineColor: NSColor = .systemRed
+    var emphasized = false
+    var summit: ProfilePoint? = nil
+    var summitLabel: String? = nil
+    var profile: [ProfilePoint] = []
+    var onHover: ((ProfilePoint?) -> Void)? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeNSView(context: Context) -> MKMapView {
-        let map = MKMapView()
-        map.delegate = context.coordinator
+        let map = HoverMapView()
+        let coordinator = context.coordinator
+        map.delegate = coordinator
+        map.onMove = { [weak map, weak coordinator] point in
+            guard let map, let coordinator else { return }
+            coordinator.handleMove(point, map: map)
+        }
         return map
     }
 
     func updateNSView(_ map: MKMapView, context: Context) {
         let c = context.coordinator
+        c.profile = profile
+        c.onHover = onHover
+        c.lineColor = lineColor
+        c.emphasized = emphasized
+
         let signature = "\(coordinates.count)-\(coordinates.first?.latitude ?? 0)-\(coordinates.last?.longitude ?? 0)"
         let marksSignature = kmMarks.map { String($0.km) }.joined(separator: ",")
 
@@ -36,6 +129,10 @@ struct RouteMapView: NSViewRepresentable {
             map.removeAnnotations(map.annotations.filter { !(($0 as? RouteAnnotation)?.isCursor ?? false) })
 
             let line = MKPolyline(coordinates: coordinates, count: coordinates.count)
+            if emphasized {
+                map.addOverlay(RouteCasing(coordinates: coordinates, count: coordinates.count),
+                               level: .aboveLabels)
+            }
             map.addOverlay(line, level: .aboveLabels)
 
             let first = coordinates.first!, last = coordinates.last!
@@ -50,6 +147,10 @@ struct RouteMapView: NSViewRepresentable {
                 s.title = "Départ"; pins.append(s)
                 let e = RouteAnnotation(); e.kind = .end; e.coordinate = last
                 e.title = "Arrivée"; pins.append(e)
+            }
+            if let s = summit, let text = summitLabel {
+                let a = RouteAnnotation(); a.kind = .summit; a.coordinate = s.coord
+                a.labelText = text; pins.append(a)
             }
             map.addAnnotations(pins)
 
@@ -79,8 +180,14 @@ struct RouteMapView: NSViewRepresentable {
         if let h = highlight {
             if let cur = c.cursor {
                 cur.coordinate = h
+                if cur.labelText != highlightLabel {
+                    cur.labelText = highlightLabel
+                    map.view(for: cur)?.image = highlightLabel.map { labeledDotImage($0, color: .systemBlue) }
+                        ?? Coordinator.dot
+                }
             } else {
                 let a = RouteAnnotation(); a.kind = .cursor; a.coordinate = h
+                a.labelText = highlightLabel
                 c.cursor = a
                 map.addAnnotation(a)
             }
@@ -97,6 +204,11 @@ struct RouteMapView: NSViewRepresentable {
         var rect = MKMapRect.null
         var style: RouteMapStyle?
         var cursor: RouteAnnotation?
+        var profile: [ProfilePoint] = []
+        var onHover: ((ProfilePoint?) -> Void)?
+        var lineColor: NSColor = .systemRed
+        var emphasized = false
+        private var lastHoverID: Int?
 
         func fit(_ map: MKMapView, animated: Bool) {
             guard !rect.isNull else { return }
@@ -110,12 +222,38 @@ struct RouteMapView: NSViewRepresentable {
             style.apply(to: map)
         }
 
+        func handleMove(_ point: CGPoint?, map: MKMapView) {
+            var best: ProfilePoint?
+            if let point, !profile.isEmpty {
+                var bestDistance: CGFloat = 24
+                for p in profile {
+                    let pt = map.convert(p.coord, toPointTo: map)
+                    let d = hypot(pt.x - point.x, pt.y - point.y)
+                    if d < bestDistance {
+                        bestDistance = d
+                        best = p
+                    }
+                }
+            }
+            if best?.id != lastHoverID {
+                lastHoverID = best?.id
+                onHover?(best)
+            }
+        }
+
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let tile = overlay as? MKTileOverlay { return MKTileOverlayRenderer(tileOverlay: tile) }
             guard let line = overlay as? MKPolyline else { return MKOverlayRenderer(overlay: overlay) }
             let r = MKPolylineRenderer(polyline: line)
-            r.strokeColor = .systemRed
-            r.lineWidth = 3
+            r.lineCap = .round
+            r.lineJoin = .round
+            if line is RouteCasing {
+                r.strokeColor = NSColor.white.withAlphaComponent(0.9)
+                r.lineWidth = 8
+            } else {
+                r.strokeColor = lineColor
+                r.lineWidth = emphasized ? 4.5 : 3
+            }
             return r
         }
 
@@ -184,8 +322,19 @@ struct RouteMapView: NSViewRepresentable {
                 let v = mapView.dequeueReusableAnnotationView(withIdentifier: "cursor")
                     ?? MKAnnotationView(annotation: a, reuseIdentifier: "cursor")
                 v.annotation = a
-                v.image = Self.dot
+                v.image = a.labelText.map { labeledDotImage($0, color: .systemBlue) } ?? Self.dot
                 v.displayPriority = .required
+                v.zPriority = .max
+                v.canShowCallout = false
+                return v
+
+            case .summit:
+                let v = mapView.dequeueReusableAnnotationView(withIdentifier: "summit")
+                    ?? MKAnnotationView(annotation: a, reuseIdentifier: "summit")
+                v.annotation = a
+                v.image = labeledDotImage(a.labelText ?? "", color: .systemRed)
+                v.displayPriority = .defaultHigh
+                v.collisionMode = .rectangle
                 v.canShowCallout = false
                 return v
 
@@ -222,4 +371,3 @@ struct RouteMapView: NSViewRepresentable {
         }
     }
 }
-
