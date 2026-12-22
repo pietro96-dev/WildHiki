@@ -20,6 +20,7 @@ nonisolated struct ProfilePoint: Identifiable {
 nonisolated struct KmMark: Identifiable {
     let km: Int
     let coord: CLLocationCoordinate2D
+    var time: Date? = nil
     var id: Int { km }
 }
 
@@ -85,7 +86,7 @@ nonisolated enum GPXLoader {
         for i in 1..<pts.count {
             while cumulative[i] >= Double(nextKm) * 1000 {
                 if total - Double(nextKm) * 1000 > 300 {
-                    marks.append(KmMark(km: nextKm, coord: pts[i].coord))
+                    marks.append(KmMark(km: nextKm, coord: pts[i].coord, time: pts[i].time))
                 }
                 nextKm += step
             }

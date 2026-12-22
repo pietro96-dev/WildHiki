@@ -6,6 +6,7 @@ final class RouteAnnotation: MKPointAnnotation {
     var kind: Kind = .start
     var isCursor: Bool { if case .cursor = kind { return true }; return false }
     var isKm: Bool { if case .km = kind { return true }; return false }
+    var timeText: String?
 }
 
 struct RouteMapView: NSViewRepresentable {
@@ -62,6 +63,7 @@ struct RouteMapView: NSViewRepresentable {
             let marks: [RouteAnnotation] = kmMarks.map { m in
                 let a = RouteAnnotation(); a.kind = .km(m.km); a.coordinate = m.coord
                 a.title = "\(m.km) km"
+                a.timeText = m.time.map { $0.formatted(date: .omitted, time: .shortened) }
                 return a
             }
             map.addAnnotations(marks)
@@ -125,30 +127,52 @@ struct RouteMapView: NSViewRepresentable {
             return true
         }
 
-        private static var kmImages: [Int: NSImage] = [:]
+        private static var kmImages: [String: NSImage] = [:]
 
-        static func kmImage(_ km: Int) -> NSImage {
-            if let cached = kmImages[km] { return cached }
-            let font = NSFont.systemFont(ofSize: 10, weight: .bold)
-            let textWidth = ("\(km) km" as NSString).size(withAttributes: [.font: font]).width
-            let size = NSSize(width: ceil(textWidth) + 12, height: 17)
+        static func kmImage(_ km: Int, time: String?) -> NSImage {
+            let key = "\(km)|\(time ?? "")"
+            if let cached = kmImages[key] { return cached }
+
+            func attrs() -> (km: [NSAttributedString.Key: Any], time: [NSAttributedString.Key: Any]) {
+                ([.font: NSFont.systemFont(ofSize: 10, weight: .bold),
+                  .foregroundColor: NSColor.darkGray],
+                 [.font: NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .medium),
+                  .foregroundColor: NSColor.gray])
+            }
+
+            let a = attrs()
+            let kmSize = ("\(km) km" as NSString).size(withAttributes: a.km)
+            let timeSize = time.map { ($0 as NSString).size(withAttributes: a.time) } ?? .zero
+            let size = NSSize(width: ceil(max(kmSize.width, timeSize.width)) + 12,
+                              height: time == nil ? 17 : 32)
+
             let image = NSImage(size: size, flipped: false) { rect in
-                let attrs: [NSAttributedString.Key: Any] = [
-                    .font: NSFont.systemFont(ofSize: 10, weight: .bold),
-                    .foregroundColor: NSColor.darkGray
-                ]
-                let label = "\(km) km" as NSString
-                let ts = label.size(withAttributes: attrs)
+                let a = attrs()
                 let path = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 8, yRadius: 8)
                 NSColor.white.withAlphaComponent(0.92).setFill()
                 path.fill()
                 NSColor.systemRed.withAlphaComponent(0.8).setStroke()
                 path.lineWidth = 1
                 path.stroke()
-                label.draw(at: NSPoint(x: 6, y: (rect.height - ts.height) / 2), withAttributes: attrs)
+
+                let kmLabel = "\(km) km" as NSString
+                let ks = kmLabel.size(withAttributes: a.km)
+                if let time {
+                    let label = time as NSString
+                    let ts = label.size(withAttributes: a.time)
+                    kmLabel.draw(at: NSPoint(x: (rect.width - ks.width) / 2,
+                                             y: rect.height - ks.height - 3),
+                                 withAttributes: a.km)
+                    label.draw(at: NSPoint(x: (rect.width - ts.width) / 2, y: 3),
+                               withAttributes: a.time)
+                } else {
+                    kmLabel.draw(at: NSPoint(x: (rect.width - ks.width) / 2,
+                                             y: (rect.height - ks.height) / 2),
+                                 withAttributes: a.km)
+                }
                 return true
             }
-            kmImages[km] = image
+            kmImages[key] = image
             return image
         }
 
@@ -169,7 +193,7 @@ struct RouteMapView: NSViewRepresentable {
                 let v = mapView.dequeueReusableAnnotationView(withIdentifier: "km")
                     ?? MKAnnotationView(annotation: a, reuseIdentifier: "km")
                 v.annotation = a
-                v.image = Self.kmImage(n)
+                v.image = Self.kmImage(n, time: a.timeText)
                 v.canShowCallout = false
                 v.displayPriority = .defaultLow
                 v.collisionMode = .rectangle
