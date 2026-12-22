@@ -20,6 +20,7 @@ struct StartCluster: Identifiable {
 final class HikePolyline: MKPolyline {
     var level = 1
     var planned = false
+    var hikeID = UUID()
 }
 
 final class StartAnnotation: MKPointAnnotation {
@@ -34,6 +35,8 @@ struct GlobalMapView: NSViewRepresentable {
     let clusters: [StartCluster]
     let style: RouteMapStyle
     let recenter: Int
+    let highlight: Set<UUID>
+    let focus: [UUID]
     var onSelectCluster: ([UUID]) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -47,6 +50,7 @@ struct GlobalMapView: NSViewRepresentable {
     func updateNSView(_ map: MKMapView, context: Context) {
         let c = context.coordinator
         c.onSelect = onSelectCluster
+        c.highlight = highlight
 
         let signature = lines.map { $0.id.uuidString }.joined()
             + "|" + clusters.map { "\($0.id.uuidString)-\($0.hikeIDs.count)" }.joined()
@@ -61,6 +65,7 @@ struct GlobalMapView: NSViewRepresentable {
                 let p = HikePolyline(coordinates: l.coords, count: l.coords.count)
                 p.level = l.level
                 p.planned = l.planned
+                p.hikeID = l.id
                 map.addOverlay(p, level: .aboveLabels)
                 rect = rect.union(p.boundingMapRect)
             }
@@ -74,14 +79,27 @@ struct GlobalMapView: NSViewRepresentable {
                 rect = rect.union(MKMapRect(x: pt.x, y: pt.y, width: 0, height: 0))
             }
             c.rect = rect
-            c.fit(map, animated: false)
+            c.fit(map, to: rect, bottomPadding: 50, animated: false)
         }
 
         if c.style != style { c.applyStyle(style, on: map) }
 
+        if c.appliedHighlight != highlight {
+            c.appliedHighlight = highlight
+            c.refreshLineStyles(on: map)
+        }
+
+        let focusKey = focus.map(\.uuidString).joined()
+        if c.focusKey != focusKey {
+            c.focusKey = focusKey
+            if !focus.isEmpty {
+                c.focusOn(focus, lines: lines, clusters: clusters, map: map)
+            }
+        }
+
         if c.recenterValue != recenter {
             c.recenterValue = recenter
-            c.fit(map, animated: true)
+            c.fit(map, to: c.rect, bottomPadding: 50, animated: true)
         }
     }
 
@@ -90,9 +108,12 @@ struct GlobalMapView: NSViewRepresentable {
         var recenterValue = 0
         var rect = MKMapRect.null
         var style: RouteMapStyle?
+        var highlight: Set<UUID> = []
+        var appliedHighlight: Set<UUID> = []
+        var focusKey = ""
         var onSelect: ([UUID]) -> Void = { _ in }
 
-        func fit(_ map: MKMapView, animated: Bool) {
+        func fit(_ map: MKMapView, to rect: MKMapRect, bottomPadding: CGFloat, animated: Bool) {
             guard !rect.isNull else { return }
             if rect.size.width < 2000 && rect.size.height < 2000 {
                 let center = MKMapPoint(x: rect.midX, y: rect.midY).coordinate
@@ -102,9 +123,22 @@ struct GlobalMapView: NSViewRepresentable {
                               animated: animated)
             } else {
                 map.setVisibleMapRect(rect,
-                                      edgePadding: NSEdgeInsets(top: 50, left: 50, bottom: 50, right: 50),
+                                      edgePadding: NSEdgeInsets(top: 50, left: 50,
+                                                                bottom: bottomPadding, right: 50),
                                       animated: animated)
             }
+        }
+
+        func focusOn(_ ids: [UUID], lines: [HikeLine], clusters: [StartCluster], map: MKMapView) {
+            var r = MKMapRect.null
+            for l in lines where ids.contains(l.id) && l.coords.count > 1 {
+                r = r.union(MKPolyline(coordinates: l.coords, count: l.coords.count).boundingMapRect)
+            }
+            for cl in clusters where cl.hikeIDs.contains(where: { ids.contains($0) }) {
+                let pt = MKMapPoint(cl.coord)
+                r = r.union(MKMapRect(x: pt.x, y: pt.y, width: 0, height: 0))
+            }
+            fit(map, to: r, bottomPadding: 190, animated: true)
         }
 
         func applyStyle(_ style: RouteMapStyle, on map: MKMapView) {
@@ -112,13 +146,28 @@ struct GlobalMapView: NSViewRepresentable {
             style.apply(to: map)
         }
 
+        private func styleLine(_ r: MKPolylineRenderer, for line: HikePolyline) {
+            let isHighlighted = highlight.contains(line.hikeID)
+            let dimmed = !highlight.isEmpty && !isHighlighted
+            r.strokeColor = Cotation.nsColor(forLevel: line.level)
+                .withAlphaComponent(dimmed ? 0.25 : 0.9)
+            r.lineWidth = isHighlighted ? 5 : 3
+            r.lineDashPattern = line.planned ? [6, 5] : nil
+        }
+
+        func refreshLineStyles(on map: MKMapView) {
+            for case let line as HikePolyline in map.overlays {
+                guard let r = map.renderer(for: line) as? MKPolylineRenderer else { continue }
+                styleLine(r, for: line)
+                r.setNeedsDisplay()
+            }
+        }
+
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let tile = overlay as? MKTileOverlay { return MKTileOverlayRenderer(tileOverlay: tile) }
             guard let line = overlay as? HikePolyline else { return MKOverlayRenderer(overlay: overlay) }
             let r = MKPolylineRenderer(polyline: line)
-            r.strokeColor = Cotation.nsColor(forLevel: line.level).withAlphaComponent(0.9)
-            r.lineWidth = 3
-            if line.planned { r.lineDashPattern = [6, 5] }
+            styleLine(r, for: line)
             return r
         }
 
@@ -162,15 +211,31 @@ struct GlobalMapSheet: View {
     @State private var loading = true
     @State private var recenter = 0
     @State private var selectedIDs: [UUID] = []
+    @State private var hoveredID: UUID?
+    
+    enum Status: String, CaseIterable {
+        case all = "Toutes"
+        case done = "Faites"
+        case planned = "Prévues"
+    }
+
+    @State private var status: Status = .all
+    @State private var showLegend = false
 
     private var years: [Int] {
         Set(store.hikes.map { Calendar.current.component(.year, from: $0.date) }).sorted(by: >)
     }
+    
+    private var periodOptions: [Int?] { [nil] + years.map { Optional($0) } }
 
     private var visible: [Hike] {
         store.hikes.filter { h in
-            guard let y = year else { return true }
-            return Calendar.current.component(.year, from: h.date) == y
+            if let y = year, Calendar.current.component(.year, from: h.date) != y { return false }
+            switch status {
+            case .all: return true
+            case .done: return !h.isPlanned
+            case .planned: return h.isPlanned
+            }
         }
     }
 
@@ -215,6 +280,11 @@ struct GlobalMapSheet: View {
     private var selected: [Hike] {
         visible.filter { selectedIDs.contains($0.id) }.sorted { $0.date > $1.date }
     }
+    
+    private var highlightIDs: Set<UUID> {
+        if let hoveredID { return [hoveredID] }
+        return Set(selectedIDs)
+    }
 
     var body: some View {
         let cl = clusters
@@ -229,41 +299,68 @@ struct GlobalMapSheet: View {
                     ProgressView("Lecture des GPX…")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    GlobalMapView(lines: ln, clusters: cl, style: mapStyle, recenter: recenter) { ids in
+                    GlobalMapView(lines: ln, clusters: cl, style: mapStyle, recenter: recenter,
+                                  highlight: highlightIDs, focus: selectedIDs) { ids in
                         selectedIDs = ids
+                    }
+                    if located == 0 {
+                        emptyState.frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                     if !selectedIDs.isEmpty { selectionCard }
                 }
             }
+            .overlay(alignment: .bottomTrailing) {
+                if showLegend && !loading { legendCard }
+            }
         }
-        .frame(width: 900, height: 680)
+        .frame(width: 1100, height: 680)
+        .background {
+            Button("") { toggleLegend() }
+                .keyboardShortcut("i", modifiers: [])
+                .opacity(0)
+                .allowsHitTesting(false)
+                .frame(width: 0, height: 0)
+        }
         .task { await loadTracks() }
         .onChange(of: year) { selectedIDs = [] }
+        .onChange(of: status) { selectedIDs = [] }
+        .onChange(of: selectedIDs) { hoveredID = nil }
+    }
+
+    private func toggleLegend() {
+        withAnimation(.easeOut(duration: 0.15)) { showLegend.toggle() }
     }
 
     private func header(summary: String) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Label("Carte", systemImage: "map").font(.title2.bold())
                 Text(summary).font(.caption).foregroundStyle(.secondary)
             }
-            Spacer()
-            Picker("Période", selection: $year) {
-                Text("Toutes les années").tag(Int?.none)
-                ForEach(years, id: \.self) { y in
-                    Text(String(y)).tag(Optional(y))
-                }
+            Spacer(minLength: 12)
+            HoverMenu(options: periodOptions, selection: $year, icon: "calendar") { y in
+                y.map { String($0) } ?? "Toutes les années"
             }
-            .frame(width: 200)
-            Picker("", selection: $mapStyle) {
-                ForEach(RouteMapStyle.allCases) { Text($0.rawValue).tag($0) }
+            .help("Choisir la période")
+            HoverSegmentedControl(options: Status.allCases, selection: $status) { $0.rawValue }
+                .frame(width: 180)
+                .help("Afficher les randonnées faites, prévues, ou toutes")
+            HoverSegmentedControl(options: RouteMapStyle.allCases, selection: $mapStyle) { $0.rawValue }
+                .frame(width: 250)
+            ViewerIconButton(icon: "scope", help: "Recentrer sur toutes les randonnées",
+                             hoverColor: .primary, onLight: true) {
+                recenter += 1
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            Button { recenter += 1 } label: { Image(systemName: "scope") }
-                .help("Recentrer sur toutes les randonnées")
-            Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction)
+            ViewerIconButton(icon: showLegend ? "info.circle.fill" : "info.circle",
+                             help: showLegend ? "Masquer la légende (I)" : "Afficher la légende (I)",
+                             hoverColor: .primary, onLight: true) {
+                toggleLegend()
+            }
+            ViewerIconButton(icon: "xmark", help: "Fermer (Échap)",
+                             hoverColor: .primary, onLight: true) {
+                dismiss()
+            }
+            .keyboardShortcut(.cancelAction)
         }
         .padding(16)
     }
@@ -275,10 +372,10 @@ struct GlobalMapSheet: View {
                                         : "Départ de la randonnée")
                     .font(.headline)
                 Spacer()
-                Button { selectedIDs = [] } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                ViewerIconButton(icon: "xmark", help: "Fermer",
+                                 hoverColor: .primary, size: 26, onLight: true) {
+                    selectedIDs = []
                 }
-                .buttonStyle(.plain)
             }
             ForEach(selected) { h in
                 Button {
@@ -293,21 +390,103 @@ struct GlobalMapSheet: View {
                             .foregroundStyle(Cotation.textColor(for: h.difficulty))
                         VStack(alignment: .leading, spacing: 1) {
                             Text(h.name).lineLimit(1)
-                            Text("\(h.date.shortText) · \(h.distanceText) · \(h.ascentText)")
+                            Text("\(h.date.shortText) · \(h.distanceText)")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
                     }
-                    .contentShape(Rectangle())
+                    .hoverHighlight()
+                    .padding(.horizontal, -5)
                 }
                 .buttonStyle(.plain)
+                .onHover { hoveredID = $0 ? h.id : nil }
             }
         }
         .padding(12)
         .frame(width: 340)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.08)))
+        .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
         .padding(12)
+    }
+    
+    private func legendRow<Symbol: View>(_ text: String,
+                                         @ViewBuilder symbol: () -> Symbol) -> some View {
+        HStack(spacing: 10) {
+            symbol().frame(width: 26, alignment: .center)
+            Text(text).font(.callout)
+        }
+    }
+
+    private var legendCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Légende").font(.headline)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Difficulté des repères et des tracés")
+                    .font(.caption).foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    ForEach(Cotation.basic, id: \.self) { label in
+                        Text(label)
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Cotation.color(for: label), in: Capsule())
+                            .foregroundStyle(Cotation.textColor(for: label))
+                    }
+                }
+            }
+
+            legendRow("Plusieurs randonnées au même départ") {
+                Text("3")
+                    .font(.caption2.bold())
+                    .foregroundStyle(.white)
+                    .frame(width: 18, height: 18)
+                    .background(Color(nsColor: .systemPurple), in: Circle())
+            }
+            legendRow("Randonnée faite") {
+                Capsule().fill(Color.secondary).frame(width: 22, height: 3)
+            }
+            legendRow("Randonnée prévue") {
+                Path { p in
+                    p.move(to: .zero)
+                    p.addLine(to: CGPoint(x: 22, y: 0))
+                }
+                .stroke(Color.secondary, style: StrokeStyle(lineWidth: 3, dash: [6, 5]))
+                .frame(width: 22, height: 3)
+            }
+        }
+        .padding(14)
+        .frame(width: 290, alignment: .leading)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.08)))
+        .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
+        .padding(12)
+        .transition(.opacity)
+    }
+
+    private var emptyState: some View {
+        let none = visible.isEmpty
+        return VStack(spacing: 8) {
+            Image(systemName: none ? "calendar.badge.exclamationmark" : "mappin.slash")
+                .font(.largeTitle)
+                .foregroundStyle(.secondary)
+            Text(none ? "Aucune randonnée pour cette sélection" : "Aucune randonnée avec position")
+                .font(.headline)
+            Text(none
+                 ? "Change la période ou le filtre Faites / Prévues."
+                 : "Les \(visible.count) randonnée(s) de cette sélection n'ont ni fichier GPX lisible, ni coordonnées de départ reconnues.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .padding(24)
+        .frame(maxWidth: 380)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.08)))
+        .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
     }
 
     private func loadTracks() async {
