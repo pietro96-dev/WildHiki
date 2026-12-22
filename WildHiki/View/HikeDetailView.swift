@@ -16,6 +16,7 @@ struct HikeDetailView: View {
     @State private var recenter = 0
     @State private var autoCover: String?
     @State private var reloadTask: Task<Void, Never>?
+    @State private var showMapSheet = false
     
     @AppStorage("mapStyle") private var mapStyle: RouteMapStyle = .swisstopo
     @AppStorage("thumbSize") private var thumbSize: Double = 130
@@ -68,6 +69,9 @@ struct HikeDetailView: View {
             MediaViewer(files: files, index: $viewerIndex,
                         isCover: { hike.coverFile == $0.lastPathComponent },
                         onToggleCover: { toggleCover($0) })
+        }
+        .sheet(isPresented: $showMapSheet) {
+            HikeMapSheet(hike: hike, route: route, profile: profile, kmMarks: kmMarks)
         }
     }
 
@@ -240,21 +244,24 @@ struct HikeDetailView: View {
     @ViewBuilder
     private var mapView: some View {
         if route.count > 1 {
-            RouteMapView(coordinates: route, kmMarks: showKm ? kmMarks : [], style: mapStyle,
-                         recenter: recenter, highlight: hoverPoint?.coord)
+            RouteMapView(coordinates: route,
+                         kmMarks: showKm ? kmMarks : [],
+                         style: mapStyle,
+                         recenter: recenter,
+                         highlight: hoverPoint?.coord,
+                         lineColor: Cotation.nsColor(forLevel: hike.topLevel))
                 .overlay(alignment: .topLeading) {
-                    Picker("", selection: $mapStyle) {
-                        ForEach(RouteMapStyle.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
-                    .padding(4)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
-                    .padding(8)
+                    HoverSegmentedControl(options: RouteMapStyle.allCases, selection: $mapStyle) { $0.rawValue }
+                        .frame(width: 240)
+                        .padding(4)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
+                        .padding(8)
                 }
                 .overlay(alignment: .topTrailing) {
                     VStack(spacing: 8) {
+                        mapButton("arrow.up.left.and.arrow.down.right", help: "Agrandir la carte") {
+                            showMapSheet = true
+                        }
                         mapButton("scope", help: "Recentrer sur l'itinéraire") { recenter += 1 }
                         mapButton(showKm ? "ruler.fill" : "ruler", help: "Afficher ou masquer les repères kilométriques") {
                             showKm.toggle()
