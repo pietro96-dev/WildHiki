@@ -1,3 +1,29 @@
+## [1.2.0] - 2026-12-25
+
+### Ajouté
+- Fiche d'une randonnée : un bouton agrandit la carte dans une grande fenêtre avec le profil d'altitude. Le survol du tracé ou du profil suit le curseur sur l'autre, et le sommet est signalé avec son altitude.
+- Cartes : si le GPX contient des heures, elles s'affichent sous les repères kilométriques, sur le sommet et sur le curseur de survol.
+- Carte globale : légende (touche I), filtre Toutes / Faites / Prévues et zoom sur la randonnée sélectionnée.
+- Export PDF : une fenêtre permet de choisir jusqu'à 6 photos, de les réordonner par glisser-déposer ou de revenir à la sélection automatique.
+- Liste : écrans illustrés quand il n'y a aucune randonnée ou aucun résultat.
+
+### Bugs corrigés
+- Export PDF : les photos choisies sont bien transmises au PDF.
+- Profil d'altitude : les étiquettes sont placées hors de la courbe et des axes.
+- Fiche d'une randonnée : la grille des indicateurs retrouve ses deux colonnes.
+
+### Modifié
+- Application : renommée WildHiki.
+- Fiche d'une randonnée : bannière photo en en-tête, cartes de chiffres redessinées, informations regroupées dans un bloc illustré, icône de météo colorée, photos sans bordure avec zoom au survol et miniatures arrondies.
+- Profil d'altitude : présentation modernisée.
+- Liste : sélection en vert, filtre segmenté, icônes colorées, valeurs alignées, cotation plus fiable sur les vignettes, navigation au clavier rétablie.
+- Formulaire : champs et boutons harmonisés avec la fiche, survol vert.
+- Bilan : couleurs harmonisées avec le thème de l'app.
+- Visionneuse : photos chargées en arrière-plan et préchargées, fondu entre les photos, photo de couverture, panneau d'informations et raccourcis.
+- Export PDF : mise en page refaite.
+- Barre de recherche et icônes cliquables : survol vert.
+- Code : ligne de liste déplacée dans `HikeRow.swift`, état de la visionneuse regroupé dans `MediaViewerModel`, images de la visionneuse mises en cache (`NSCache`), code inutilisé retiré.
+
 ## [1.1.0] - 2026-12-18
 
 ### Bugs corrigés
