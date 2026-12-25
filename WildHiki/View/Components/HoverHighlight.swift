@@ -51,3 +51,19 @@ extension View {
         modifier(HoverHighlight())
     }
 }
+
+struct HoverScale: ViewModifier {
+    var factor: CGFloat = 1.06
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(hovering ? factor : 1)
+            .onHover { hovering = $0 }
+            .animation(.easeInOut(duration: 0.12), value: hovering)
+    }
+}
+
+extension View {
+    func hoverScale(_ factor: CGFloat = 1.06) -> some View { modifier(HoverScale(factor: factor)) }
+}
