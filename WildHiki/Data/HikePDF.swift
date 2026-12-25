@@ -15,7 +15,8 @@ enum HikePDF {
                 GPXLoader.load(from: gpx)
             }.value
         }
-        let map = await mapImage(coords: route.coords, outW: 1030, outH: 520)
+        let map = await mapImage(coords: route.coords, outW: 1030, outH: 420,
+                                 color: Cotation.nsColor(forLevel: hike.topLevel))
 
         let files = store.mediaFiles(for: hike, sort: .name)
         let (picked, total) = pickPhotos(files, cover: hike.coverFile)
@@ -76,7 +77,7 @@ enum HikePDF {
         return (picked, total)
     }
 
-    private static func thumbnail(_ url: URL, maxPixel: Int = 1000) -> NSImage? {
+    private static func thumbnail(_ url: URL, maxPixel: Int = 800) -> NSImage? {
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         let opts: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -105,7 +106,8 @@ enum HikePDF {
         return data
     }
 
-    private static func mapImage(coords: [CLLocationCoordinate2D], outW: Int, outH: Int) async -> NSImage? {
+    private static func mapImage(coords: [CLLocationCoordinate2D], outW: Int, outH: Int,
+                                 color: NSColor) async -> NSImage? {
         guard coords.count > 1 else { return nil }
         let norm = coords.map { mercator($0, zoom: 0) }
         guard let minX = norm.map(\.x).min(), let maxX = norm.map(\.x).max(),
@@ -179,7 +181,7 @@ enum HikePDF {
         NSColor.white.setStroke()
         path.lineWidth = 8
         path.stroke()
-        NSColor(red: 0.9, green: 0.1, blue: 0.1, alpha: 1).setStroke()
+        color.setStroke()
         path.lineWidth = 4.5
         path.stroke()
 
@@ -220,11 +222,11 @@ private struct PDFFirstPage: View {
     let profile: [ProfilePoint]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(hike.name)
                     .font(.system(size: 24, weight: .bold))
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text("\(hike.date.longText) · \(hike.canton)")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
@@ -249,34 +251,47 @@ private struct PDFFirstPage: View {
             }
 
             HStack(spacing: 8) {
-                PDFStat(label: "Distance", value: hike.distanceText)
-                PDFStat(label: "Durée", value: hike.durationText)
-                PDFStat(label: "Dénivelé +", value: hike.ascentText)
-                PDFStat(label: "Dénivelé −", value: hike.descentText)
+                PDFStat(icon: "point.topleft.down.to.point.bottomright.curvepath",
+                        label: "Distance", value: hike.distanceText, color: .blue)
+                PDFStat(icon: "clock", label: "Durée", value: hike.durationText, color: .gray)
+                PDFStat(icon: "arrow.up.right", label: "Dénivelé +", value: hike.ascentText)
+                PDFStat(icon: "arrow.down.right", label: "Dénivelé −", value: hike.descentText,
+                        color: .orange)
             }
 
             VStack(alignment: .leading, spacing: 5) {
-                PDFRow(label: "Météo", value: hike.weather)
-                PDFRow(label: "Avec", value: hike.companions)
+                PDFRow(icon: hike.weatherIcon, color: hike.weatherColor,
+                       label: "Météo", value: hike.weather)
+                PDFRow(icon: "person.2", color: .indigo, label: "Avec", value: hike.companions)
                 if !hike.isPlanned {
-                    PDFRow(label: "Marmottes", value: hike.marmots ? "Observées" : "Non vues")
+                    PDFRow(icon: hike.marmots ? "pawprint.fill" : "pawprint",
+                           color: hike.marmots ? .brown : .gray,
+                           label: "Marmottes", value: hike.marmots ? "Observées" : "Non vues")
                 }
                 if hike.start == hike.end {
-                    PDFRow(label: "Départ et arrivée", value: hike.start)
+                    PDFRow(icon: "mappin.and.ellipse", color: HoverTheme.color,
+                           label: "Départ et arrivée", value: hike.start)
                 } else {
-                    PDFRow(label: "Départ", value: hike.start)
-                    PDFRow(label: "Arrivée", value: hike.end)
+                    PDFRow(icon: "figure.walk.departure", color: HoverTheme.color,
+                           label: "Départ", value: hike.start)
+                    PDFRow(icon: "figure.walk.arrival", color: HoverTheme.color,
+                           label: "Arrivée", value: hike.end)
                 }
                 if !hike.topoSource.isEmpty {
-                    PDFRow(label: "Topo", value: hike.topoSource)
+                    PDFRow(icon: "link", color: .blue, label: "Topo",
+                           value: hike.topoSource, small: true)
                 }
             }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.gray.opacity(0.25)))
 
             if let map {
                 Image(nsImage: map)
                     .resizable()
-                    .frame(width: 515, height: 260)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .frame(width: 515, height: 210)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
             }
 
             if profile.count > 1 {
@@ -293,45 +308,70 @@ private struct PDFFirstPage: View {
                         .foregroundStyle(.secondary)
                 }
             }
-
-            Spacer(minLength: 0)
-
+        }
+        .padding(.horizontal, 40)
+        .padding(.vertical, 30)
+        .frame(width: 595, height: 842, alignment: .topLeading)
+        .overlay(alignment: .bottomLeading) {
             Text("WildHiki · exporté le \(Date().shortText)")
                 .font(.system(size: 8))
                 .foregroundStyle(.secondary)
+                .padding(.horizontal, 40)
+                .padding(.bottom, 14)
         }
-        .padding(40)
-        .frame(width: 595, height: 842, alignment: .topLeading)
         .background(Color.white)
         .environment(\.colorScheme, .light)
     }
 }
 
 private struct PDFStat: View {
+    let icon: String
     let label: String
     let value: String
+    var color: Color = HoverTheme.color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.system(size: 9)).foregroundStyle(.secondary)
-            Text(value).font(.system(size: 14, weight: .bold))
+        HStack(spacing: 8) {
+            Image(systemName: icon)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(color)
+                .frame(width: 26, height: 26)
+                .background(color.opacity(0.15), in: RoundedRectangle(cornerRadius: 7))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label).font(.system(size: 8)).foregroundStyle(.secondary)
+                Text(value)
+                    .font(.system(size: 12.5, weight: .bold))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(8)
-        .background(Color.gray.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+        .frame(maxWidth: .infinity)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.gray.opacity(0.25)))
     }
 }
 
 private struct PDFRow: View {
+    let icon: String
+    let color: Color
     let label: String
     let value: String
+    var small = false
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: icon)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(color)
+                .frame(width: 18, height: 18)
+                .background(color.opacity(0.15), in: RoundedRectangle(cornerRadius: 6))
             Text(label)
                 .foregroundStyle(.secondary)
-                .frame(width: 110, alignment: .leading)
-            Text(value.isEmpty ? "—" : value).lineLimit(2)
+                .frame(width: 95, alignment: .leading)
+            Text(value.isEmpty ? "—" : value)
+                .font(.system(size: small ? 8 : 11))
+                .fixedSize(horizontal: false, vertical: true)
         }
         .font(.system(size: 11))
     }
@@ -340,7 +380,7 @@ private struct PDFRow: View {
 private struct PDFProfile: View {
     let points: [ProfilePoint]
     private let w: CGFloat = 495
-    private let h: CGFloat = 95
+    private let h: CGFloat = 80
 
     private func yPos(_ ele: Double, lo: Double, span: Double) -> CGFloat {
         h - CGFloat((ele - lo) / span) * h * 0.9 - h * 0.05
@@ -370,7 +410,7 @@ private struct PDFProfile: View {
         let maxKm = max(points.last?.km ?? 1, 0.1)
         let coords = points.map { pt($0, lo: lo, span: span, maxKm: maxKm) }
         let kmText = numberText(maxKm, maxDecimals: 1)
-        let tickValues = ticks(lo: lo, hi: hi)
+        let tickValues = ticks(lo: lo, hi: hi).filter { abs($0 - hi) > span * 0.12 }
         let peak = points.max(by: { $0.ele < $1.ele })
         let peakPt = peak.map { pt($0, lo: lo, span: span, maxKm: maxKm) }
 
@@ -390,7 +430,7 @@ private struct PDFProfile: View {
                     p.addLine(to: CGPoint(x: l.x, y: h))
                     p.closeSubpath()
                 }
-                .fill(Color.purple.opacity(0.22))
+                .fill(HoverTheme.color.opacity(0.22))
 
                 ForEach(tickValues, id: \.self) { v in
                     Path { p in
@@ -406,7 +446,7 @@ private struct PDFProfile: View {
                     p.move(to: f)
                     for c in coords.dropFirst() { p.addLine(to: c) }
                 }
-                .stroke(Color.purple, lineWidth: 1.5)
+                .stroke(HoverTheme.color, lineWidth: 1.5)
 
                 ForEach(tickValues, id: \.self) { v in
                     Text(metersText(v))
@@ -438,7 +478,29 @@ private struct PDFProfile: View {
         }
         .padding(10)
         .frame(width: 515, alignment: .leading)
-        .background(Color.gray.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.gray.opacity(0.25)))
+    }
+}
+
+private struct PDFSectionTitle: View {
+    let icon: String
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(HoverTheme.color)
+                .frame(width: 30, height: 30)
+                .background(HoverTheme.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
+            Text(title).font(.system(size: 18, weight: .bold))
+            Text(subtitle)
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
     }
 }
 
@@ -451,27 +513,22 @@ private struct PDFPhotosPage: View {
         Image(nsImage: img)
             .resizable()
             .scaledToFill()
-            .frame(width: 251, height: 200)
+            .frame(width: 251, height: 225)
             .clipped()
             .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Photos").font(.system(size: 18, weight: .bold))
-                Text("\(photos.count) sur \(total) · \(hike.name)")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
+        VStack(alignment: .leading, spacing: 10) {
+            PDFSectionTitle(icon: "photo.on.rectangle.angled", title: "Photos",
+                            subtitle: "\(photos.count) sur \(total) · \(hike.name)")
             ForEach(Array(stride(from: 0, to: photos.count, by: 2)), id: \.self) { i in
                 HStack(spacing: 12) {
                     cell(photos[i])
                     if i + 1 < photos.count {
                         cell(photos[i + 1])
                     } else {
-                        Color.clear.frame(width: 251, height: 200)
+                        Color.clear.frame(width: 251, height: 225)
                     }
                 }
             }
@@ -505,13 +562,7 @@ private struct PDFRemarkPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Remarque").font(.system(size: 18, weight: .bold))
-                Text(hike.name)
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
+            PDFSectionTitle(icon: "text.bubble", title: "Remarque", subtitle: hike.name)
             PDFRemarkBox(text: hike.remark)
             Spacer(minLength: 0)
         }
@@ -524,8 +575,10 @@ private struct PDFRemarkPage: View {
 
 private extension Hike {
     var remarkFitsOnFirstPage: Bool {
-        remark.isEmpty
-            || (remark.count <= 200
-                && remark.split(separator: "\n", omittingEmptySubsequences: false).count <= 4)
+        let maxChars = topoSource.isEmpty ? 380 : 200
+        let maxLines = topoSource.isEmpty ? 6 : 4
+        return remark.isEmpty
+            || (remark.count <= maxChars
+                && remark.split(separator: "\n", omittingEmptySubsequences: false).count <= maxLines)
     }
 }
