@@ -1,5 +1,12 @@
 # WildHiki
 
+[![Version](https://img.shields.io/github/v/release/pietro96-dev/WildHiki?label=version)](https://github.com/pietro96-dev/WildHiki/releases/latest)
+[![Licence MIT](https://img.shields.io/github/license/pietro96-dev/WildHiki?label=licence)](LICENSE)
+[![Plateforme](https://img.shields.io/badge/plateforme-macOS%2026-blue)](#prérequis)
+[![Swift](https://img.shields.io/badge/Swift-SwiftUI-orange)](#technologies)
+
+**[Télécharger la dernière version](https://github.com/pietro96-dev/WildHiki/releases/latest)**
+
 Application macOS native, écrite en SwiftUI, qui sert de carnet personnel de randonnées. Chaque randonnée a une fiche avec ses chiffres, son tracé GPX sur une carte, son profil d'altitude, ses photos et vidéos, ses notes, la météo et les accompagnants.
 
 
