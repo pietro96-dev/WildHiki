@@ -18,11 +18,12 @@ Application macOS native, écrite en SwiftUI, qui sert de carnet personnel de ra
 
 - Création, modification et suppression de randonnées, faites ou prévues.
 - Import d'un fichier GPX et pré-remplissage de la distance, des dénivelés et de la durée.
-- Carte par randonnée (plans Apple, cartes swisstopo), repères kilométriques et profil d'altitude interactif.
-- Carte globale de tous les tracés, avec regroupement des départs identiques.
-- Photos et vidéos : glisser-déposer, visionneuse avec zoom, choix de la photo de couverture.
+- Carte par randonnée (plans Apple, cartes swisstopo) avec repères kilométriques et heure de passage, tracé coloré selon la cotation, survol du tracé et du sommet, et profil d'altitude interactif. La carte s'ouvre aussi en grand dans une fenêtre dédiée.
+- Carte globale de tous les tracés, avec regroupement des départs identiques, légende, filtre et zoom.
+- Photos et vidéos : glisser-déposer, grille arrondie avec zoom au survol, visionneuse avec zoom, fondu entre les photos, préchargement des voisines, choix de la photo de couverture et raccourcis clavier.
 - Recherche, tri, filtres (statut, cotation CAS, canton) et regroupement par année.
-- Bilan statistique et export PDF d'une randonnée.
+- Navigation au clavier dans la liste et interface harmonisée sur un thème vert (liste, fiche, formulaire, bilan).
+- Bilan statistique et export PDF d'une randonnée (infos, carte swisstopo, profil, remarque et photos au choix).
 - Sauvegardes automatiques et manuelles, export et restauration par zip, reconstitution en cas de fichier illisible.
 - Aide intégrée en français.
 
@@ -50,7 +51,7 @@ Pour fabriquer `WildHiki.app` et l'installer sur un autre Mac, voir [docs/CREER_
 
 Aucune donnée n'est envoyée sur Internet. L'application enregistre tout en local, dans `~/Documents/MesRandos/` : la liste des randonnées (`randos.json`), les fichiers GPX, les médias et les sauvegardes. Elle n'est pas sandboxée, donc macOS demande l'accès au dossier Documents au premier lancement.
 
-Le dépôt ne contient aucune photo ni trace personnelle.
+Le dépôt ne contient aucune donnée de randonnée, à part l'exemple de PDF et les captures d'écran de la documentation.
 
 ## Documentation
 
@@ -63,7 +64,8 @@ Le dépôt ne contient aucune photo ni trace personnelle.
 WildHiki/
 ├── Model/ Modèle Hike, cotation CAS, lecture GPX
 ├── Data/ Store, cache des tracés, génération du PDF
-└── View/ Vues SwiftUI (liste, fiche, formulaire, cartes, bilan, aide)
+└── View/ Vues SwiftUI (liste, fiche, formulaire, cartes, visionneuse, bilan, aide)
+    └── Components/ Composants réutilisables (survols, tuiles, indicateurs, champs)
 ```
 
 ## Utilisation de l'IA dans ce projet
