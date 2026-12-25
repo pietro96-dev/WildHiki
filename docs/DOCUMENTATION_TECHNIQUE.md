@@ -67,18 +67,50 @@ WildHiki est une application macOS native, écrite en SwiftUI, qui sert de carne
 - des photos et des vidéos ;
 - des notes, la météo, les accompagnants et un indicateur « marmottes observées ».
 
-Fonctions principales :
+Le diagramme des cas d'utilisation ci-dessous illustre les cas d'utilisation de l'application, décrites juste après.
 
-- Création, modification et suppression de randonnées, faites ou prévues.
-- Import d'un fichier GPX et pré-remplissage des valeurs à partir du tracé.
-- Carte par randonnée (plans Apple, cartes swisstopo), repères kilométriques, ouverture du départ dans l'application Plans.
-- Carte globale de tous les tracés, avec regroupement des départs identiques.
-- Photos et vidéos : ajout par glisser-déposer, visionneuse, choix de la photo de couverture.
-- Recherche, tri, filtres (statut, cotation, canton) et regroupement par année.
-- Bilan statistique.
-- Export PDF d'une randonnée.
-- Sauvegardes automatiques et manuelles, export et restauration par fichier zip, reconstitution en cas de fichier de données illisible.
-- Aide intégrée (menu Aide).
+```mermaid
+flowchart LR
+  U(["Randonneur"])
+  SW["swisstopo"]
+  PL["Plans"]
+
+  subgraph WildHiki
+    C1(["Créer ou modifier une randonnée<br/>(avec un GPX)"])
+    C2(["Ajouter des photos et des vidéos"])
+    C3(["Retrouver : chercher, filtrer, trier"])
+    C4(["Consulter la fiche<br/>carte, profil, photos"])
+    C5(["Voir la carte de toutes les randonnées"])
+    C6(["Exporter une fiche en PDF"])
+    C7(["Consulter le bilan"])
+    C8(["Sauvegarder et restaurer"])
+  end
+
+  U --> C1
+  U --> C2
+  U --> C3
+  U --> C4
+  U --> C5
+  U --> C6
+  U --> C7
+  U --> C8
+
+  C4 --- SW
+  C5 --- SW
+  C6 --- SW
+  C4 --- PL
+```
+
+| Cas d'utilisation | Vue | Fichiers principaux |
+|---|---|---|
+| Créer ou modifier une randonnée | Formulaire | `HikeFormView.swift`, `GPX.swift`, `Store.swift` |
+| Ajouter des photos et des vidéos | Formulaire, fiche | `HikeFormView.swift`, `HikeDetailView.swift`, `Store.swift` |
+| Retrouver une randonnée | Liste | `ContentView.swift` |
+| Consulter la fiche | Fiche, grande carte, visionneuse | `HikeDetailView.swift`, `HikeMapSheet.swift`, `RouteMapView.swift`, `ElevationProfileView.swift`, `MediaViewer.swift` |
+| Voir toutes les randonnées | Carte globale | `GlobalMapView.swift`, `TrackCache.swift` |
+| Exporter en PDF | Sélecteur de photos, panneau d'enregistrement | `PDFPhotoPicker.swift`, `ContentView.swift`, `HikePDF.swift` |
+| Consulter le bilan | Bilan | `StatsView.swift` |
+| Sauvegarder et restaurer | Menu de sauvegarde | `ContentView.swift`, `Store.swift` |
 
 L'interface est entièrement en français. L'application est destinée à un usage personnel. Elle n'est pas notarisée (voir la section 15).
 
@@ -196,43 +228,50 @@ flowchart LR
     classDef data fill:#ecfdf5,stroke:#10b981,color:#065f46
     classDef service fill:#fffbeb,stroke:#f59e0b,color:#78350f
 
+
     %% Point d'entrée
-    App[WildHikiApp]:::app
+    App["WildHikiApp<br/>point d'entrée"]:::app
+
 
     %% Vues principales
     subgraph Vues_Principales ["Vues principales"]
-        Content[ContentView]:::view
-        Help[HelpView]:::view
-        Detail[HikeDetailView]:::view
-        Form[HikeFormView]:::view
-        Stats[StatsView]:::view
-        GMap[GlobalMapSheet]:::view
-        Picker[PDFPhotoPicker]:::view
+        Content["ContentView<br/>liste, filtres, sauvegardes"]:::view
+        Help["HelpView<br/>aide intégrée"]:::view
+        Detail["HikeDetailView<br/>fiche d'une randonnée"]:::view
+        Form["HikeFormView<br/>création et modification"]:::view
+        Stats["StatsView<br/>bilan"]:::view
+        GMap["GlobalMapSheet<br/>carte de toutes les randonnées"]:::view
+        Picker["PDFPhotoPicker<br/>choix des photos du PDF"]:::view
     end
+
 
     %% Sous-vues et modales
     subgraph Composants ["Sous-vues et modales"]
-        Row[HikeRow]:::subview
-        MapSheet[HikeMapSheet]:::subview
-        RMap[RouteMapView]:::subview
-        Profile[ElevationProfileView]:::subview
-        Viewer[MediaViewer]:::subview
-        VModel[MediaViewerModel]:::subview
-        GMapView[GlobalMapView]:::subview
+        Row["HikeRow<br/>ligne de la liste"]:::subview
+        MapSheet["HikeMapSheet<br/>grande carte de la fiche"]:::subview
+        RMap["RouteMapView<br/>carte MapKit du tracé"]:::subview
+        Profile["ElevationProfileView<br/>profil d'altitude"]:::subview
+        Viewer["MediaViewer<br/>visionneuse photos et vidéos"]:::subview
+        VModel["MediaViewerModel<br/>état de la visionneuse"]:::subview
+        GMapView["GlobalMapView<br/>tracés et départs"]:::subview
     end
+
 
     %% Données et services
     subgraph Data_Services ["Données et services"]
-        Store[(HikeStore)]:::data
-        Disk[("~/Documents/MesRandos")]:::data
-        GPX[GPXLoader]:::service
-        PDF[HikePDF]:::service
+        Store[("HikeStore<br/>données, sauvegardes, médias")]:::data
+        Disk[("~/Documents/MesRandos<br/>randos.json, Medias, GPX, Sauvegardes")]:::data
+        GPX["GPXLoader<br/>lecture des GPX, profil, dénivelés"]:::service
+        PDF["HikePDF<br/>export PDF A4"]:::service
+        Cache["TrackCache<br/>tracés simplifiés"]:::service
     end
+
 
     %% Point d'entrée
     App -->|environmentObject| Store
     App --> Content
     App --> Help
+
 
     %% Navigation depuis ContentView
     Content --> Row
@@ -244,6 +283,7 @@ flowchart LR
     Content -->|exportPDF| PDF
     Picker -->|sélection par défaut| PDF
 
+
     %% Composants internes
     Detail --> RMap
     Detail --> Profile
@@ -253,10 +293,14 @@ flowchart LR
     MapSheet --> Profile
     Viewer --> VModel
     GMap --> GMapView
+    GMapView --> Cache
+    Cache --> GPX
+
 
     %% Interactions dynamiques
     Profile -.->|hover| Detail
     Detail -.->|highlight| RMap
+
 
     %% Données et services
     Store --> Disk
