@@ -37,6 +37,7 @@ struct HikeFormView: View {
                     routeCard
                     effortCard
                     conditionsCard
+                    animalsCard
                     filesCard
                     remarkCard
                 }
@@ -46,6 +47,7 @@ struct HikeFormView: View {
             buttonBar
         }
         .frame(width: 560, height: 720)
+        .focusEffectDisabled()
         .task(id: hike.gpxFile) { await loadSuggestion() }
         .onAppear { refreshMedia() }
         .onChange(of: hike.photoFolder) { _, _ in refreshMedia() }
@@ -82,12 +84,13 @@ struct HikeFormView: View {
                 for url in addedURLs { store.removeMedia(url) }
                 dismiss()
             }
+            .buttonStyle(.hover)
             .keyboardShortcut(.cancelAction)
             Button("Enregistrer") {
                 if warnings.isEmpty { save() } else { showWarnings = true }
             }
             .keyboardShortcut(.defaultAction)
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.hoverProminent)
             .disabled(hike.name.isEmpty)
         }
         .padding(14)
@@ -103,8 +106,10 @@ struct HikeFormView: View {
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
                 Button("Choisir…") { pickGPX() }
+                    .buttonStyle(.hover)
                 if !hike.gpxFile.isEmpty {
                     Button("Retirer") { hike.gpxFile = "" }
+                        .buttonStyle(.hover)
                 }
             }
             if hike.gpxFile.isEmpty {
@@ -128,7 +133,6 @@ struct HikeFormView: View {
             Spacer()
             Button("Appliquer") { applySuggestion() }
                 .buttonStyle(.borderedProminent)
-                .controlSize(.small)
         }
         .padding(10)
         .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
@@ -136,15 +140,17 @@ struct HikeFormView: View {
 
     private var routeCard: some View {
         card("Itinéraire", icon: "map") {
-            field("Sommet") { TextField("Nom du sommet / itinéraire", text: $hike.name) }
+            field("Sommet") { TextField("Nom du sommet / itinéraire", text: $hike.name).formField() }
             field("Date") { DateField(date: $hike.date) }
             field("Statut") {
-                Toggle("Prévue (pas encore faite)", isOn: $hike.isPlanned)
-                    .toggleStyle(.switch)
+                HoverSegmentedControl(options: [false, true], selection: $hike.isPlanned) {
+                    $0 ? "Prévue" : "Faite"
+                }
+                .frame(width: 200)
             }
-            field("Canton") { TextField("Ex. Vaud", text: $hike.canton) }
-            field("Départ") { TextField("lat, lon", text: $hike.start) }
-            field("Arrivée") { TextField("lat, lon", text: $hike.end) }
+            field("Canton") { TextField("Ex. Vaud", text: $hike.canton).formField() }
+            field("Départ") { TextField("lat, lon", text: $hike.start).formField() }
+            field("Arrivée") { TextField("lat, lon", text: $hike.end).formField() }
         }
     }
 
@@ -157,14 +163,14 @@ struct HikeFormView: View {
             }
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                EditTile(icon: "point.topleft.down.to.point.bottomright.curvepath", label: "Distance") {
+                EditTile(icon: "point.topleft.down.to.point.bottomright.curvepath", label: "Distance", color: .blue) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         DecimalField(value: $hike.distanceKm, maxDecimals: 2)
                             .textFieldStyle(.plain).font(.title3.bold()).frame(minWidth: 40)
                         Text("km").foregroundStyle(.secondary)
                     }
                 }
-                EditTile(icon: "clock", label: "Durée") {
+                EditTile(icon: "clock", label: "Durée", color: .gray) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         TextField("0", value: hours, format: .number.grouping(.never))
                             .textFieldStyle(.plain).font(.title3.bold())
@@ -183,7 +189,7 @@ struct HikeFormView: View {
                         Text("m").foregroundStyle(.secondary)
                     }
                 }
-                EditTile(icon: "arrow.down.right", label: "Dénivelé −") {
+                EditTile(icon: "arrow.down.right", label: "Dénivelé −", color: .orange) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         DecimalField(value: $hike.descent, maxDecimals: 1)
                             .textFieldStyle(.plain).font(.title3.bold()).frame(minWidth: 40)
@@ -207,6 +213,7 @@ struct HikeFormView: View {
             .foregroundStyle(Cotation.textColor(for: hike.difficulty))
         }
         .buttonStyle(.plain)
+        .hoverScale()
         .popover(isPresented: $showDifficultyPicker, arrowEdge: .bottom) {
             VStack(spacing: 6) {
                 ForEach(Cotation.all, id: \.self) { d in
@@ -221,6 +228,7 @@ struct HikeFormView: View {
                             .foregroundStyle(Cotation.textColor(for: d))
                     }
                     .buttonStyle(.plain)
+                    .hoverScale()
                 }
             }
             .padding(12)
@@ -229,7 +237,7 @@ struct HikeFormView: View {
 
     private var conditionsCard: some View {
         card("Conditions", icon: "cloud.sun") {
-            field("Météo") { TextField("Ex. 20°C / soleil", text: $hike.weather) }
+            field("Météo") { TextField("Ex. 20°C / soleil", text: $hike.weather).formField() }
             field("") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 6)],
                           alignment: .leading, spacing: 6) {
@@ -238,12 +246,11 @@ struct HikeFormView: View {
                             Label(chip.word, systemImage: chip.icon)
                                 .font(.caption).lineLimit(1)
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(.hover)
                     }
                 }
             }
-            field("Avec") { TextField("seul, avec …", text: $hike.companions) }
+            field("Avec") { TextField("seul, avec …", text: $hike.companions).formField() }
             if !companionSuggestions.isEmpty {
                 field("") {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 6)],
@@ -251,17 +258,23 @@ struct HikeFormView: View {
                         ForEach(companionSuggestions, id: \.self) { name in
                             Button { hike.companions = name } label: {
                                 Text(name).font(.caption).lineLimit(1)
+                                    .foregroundStyle(hike.companions == name ? HoverTheme.color : Color.primary)
                             }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .tint(hike.companions == name ? .accentColor : nil)
+                            .buttonStyle(.hover)
                         }
                     }
                 }
             }
+        }
+    }
+    
+    private var animalsCard: some View {
+        card("Animaux", icon: "pawprint") {
             field("Marmottes") {
-                Toggle("Observées pendant la randonnée", isOn: $hike.marmots)
-                    .toggleStyle(.switch)
+                HoverSegmentedControl(options: [false, true], selection: $hike.marmots) {
+                    $0 ? "Observées" : "Non vues"
+                }
+                .frame(width: 200)
             }
         }
     }
@@ -271,13 +284,14 @@ struct HikeFormView: View {
             field("Dossier photos") {
                 TextField("", text: $hike.photoFolder,
                           prompt: Text(Hike.suggestedFolder(date: hike.date, name: hike.name)))
+                .formField()
             }
             field("") {
                 Text("Nom du dossier uniquement (pas un chemin). Il est créé dans MesRandos/Medias. Laisse vide pour utiliser le nom proposé.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             mediaZone
-            field("Topo / source") { TextField("Lien ou référence", text: $hike.topoSource) }
+            field("Topo / source") { TextField("Lien ou référence", text: $hike.topoSource).formField() }
         }
     }
 
@@ -295,7 +309,7 @@ struct HikeFormView: View {
                 Text("(\(media.count))").foregroundStyle(.secondary)
                 Spacer()
                 Button("Ajouter…") { pickMedia() }
-                    .controlSize(.small)
+                    .buttonStyle(.hover)
                     .disabled(!canAddMedia)
             }
             ZStack {
@@ -377,13 +391,15 @@ struct HikeFormView: View {
             .help(name)
     }
 
+    @FocusState private var remarkFocused: Bool
+    
     private var remarkCard: some View {
         card("Remarque", icon: "text.bubble") {
             HStack {
                 Button { addBullet() } label: {
                     Label("Liste à puces", systemImage: "list.bullet")
                 }
-                .controlSize(.small)
+                .buttonStyle(.hover)
                 Spacer()
                 Text("Entrée = nouvelle ligne").font(.caption).foregroundStyle(.secondary)
             }
@@ -392,8 +408,11 @@ struct HikeFormView: View {
                 .scrollContentBackground(.hidden)
                 .frame(minHeight: 120)
                 .padding(6)
-                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+                .focused($remarkFocused)
                 .onChange(of: hike.remark) { old, new in continueBullet(old, new) }
+                .overlay(RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(remarkFocused ? HoverTheme.color : Color.clear, lineWidth: 1.5))
         }
     }
 
@@ -402,12 +421,20 @@ struct HikeFormView: View {
     private func card<Content: View>(_ title: String, icon: String,
                                      @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(title, systemImage: icon).font(.headline)
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(HoverTheme.color)
+                    .frame(width: 30, height: 30)
+                    .background(HoverTheme.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
+                Text(title).font(.headline)
+            }
             content()
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.gray.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.08)))
     }
 
     private func field<Content: View>(_ label: String,
@@ -676,14 +703,16 @@ struct DecimalField: View {
 struct EditTile<Content: View>: View {
     let icon: String
     let label: String
+    var color: Color = HoverTheme.color
     @ViewBuilder var content: Content
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(.tint)
-                .frame(width: 26)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(color)
+                .frame(width: 40, height: 40)
+                .background(color.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
             VStack(alignment: .leading, spacing: 2) {
                 Text(label).font(.caption).foregroundStyle(.secondary)
                 content
@@ -691,7 +720,8 @@ struct EditTile<Content: View>: View {
             Spacer(minLength: 0)
         }
         .padding(10)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
+        .hoverBorder(cornerRadius: 12)
     }
 }
 
@@ -708,7 +738,7 @@ struct DateField: View {
             }
             .padding(.horizontal, 8).padding(.vertical, 5)
             .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.gray.opacity(0.3)))
+            .hoverBorder(cornerRadius: 6)
         }
         .buttonStyle(.plain)
         .popover(isPresented: $show) {
