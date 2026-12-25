@@ -596,7 +596,7 @@ struct ContentView: View {
 
         isExportingPDF = true
         Task {
-            let error = await HikePDF.export(hike: hike, store: store, to: url)
+            let error = await HikePDF.export(hike: hike, store: store, to: url, photos: photos)
             isExportingPDF = false
             if let error {
                 backupMessage = "Export PDF impossible : \(error)"
