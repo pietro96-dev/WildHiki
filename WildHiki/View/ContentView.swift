@@ -52,6 +52,7 @@ struct ContentView: View {
     @State private var isExportingPDF = false
     @State private var showMap = false
     @FocusState private var listFocused: Bool
+    @State private var pdfHike: Hike?
 
     // MARK: Données filtrées
 
@@ -156,6 +157,15 @@ struct ContentView: View {
                 }
             }
             .sheet(isPresented: $showStats) { StatsView() }
+            .sheet(item: $pdfHike) { hike in
+                PDFPhotoPicker(hike: hike,
+                               images: HikePDF.photoCandidates(for: hike, store: store)) { chosen in
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(300))
+                        exportPDF(hike, photos: chosen)
+                    }
+                }
+            }
             .sheet(isPresented: $showMap) {
                 GlobalMapSheet { id in selection = id }
             }
@@ -294,7 +304,7 @@ struct ContentView: View {
                         .labelStyle(.titleAndIcon)
                         .help("Modifier cette randonnée (⌘E)")
                         
-                        Button { exportPDF(hike) } label: {
+                        Button { startPDF(hike) } label: {
                             Label("Exporter en PDF", systemImage: "doc.richtext")
                         }
                         .disabled(isExportingPDF)
@@ -567,7 +577,15 @@ struct ContentView: View {
         }
     }
     
-    private func exportPDF(_ hike: Hike) {
+    private func startPDF(_ hike: Hike) {
+        if HikePDF.photoCandidates(for: hike, store: store).isEmpty {
+            exportPDF(hike, photos: [])
+        } else {
+            pdfHike = hike
+        }
+    }
+
+    private func exportPDF(_ hike: Hike, photos: [URL]) {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.pdf]
         let base = Hike.suggestedFolder(date: hike.date, name: hike.name)

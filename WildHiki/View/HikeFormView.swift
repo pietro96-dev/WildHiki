@@ -623,6 +623,7 @@ struct HikeFormView: View {
 
 struct FormMediaThumb: View {
     let url: URL
+    var size: CGFloat = 84
     @State private var image: NSImage?
 
     var body: some View {
@@ -636,7 +637,7 @@ struct FormMediaThumb: View {
                 ProgressView().controlSize(.small)
             }
         }
-        .frame(width: 84, height: 84)
+        .frame(width: size, height: size)
         .clipped()
         .task(id: url) {
             let u = url
@@ -651,7 +652,7 @@ struct FormMediaThumb: View {
         let opts: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: 200
+            kCGImageSourceThumbnailMaxPixelSize: 320
         ]
         return CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary)
     }

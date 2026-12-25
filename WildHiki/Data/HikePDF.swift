@@ -8,8 +8,7 @@ enum HikePDF {
     private static let pageW: CGFloat = 595
     private static let pageH: CGFloat = 842
 
-    /// Retourne nil si tout s'est bien passé, sinon un message d'erreur.
-    static func export(hike: Hike, store: HikeStore, to url: URL) async -> String? {
+    static func export(hike: Hike, store: HikeStore, to url: URL, photos selected: [URL]? = nil) async -> String? {
         var route = RouteData()
         if let gpx = store.gpxURL(for: hike) {
             route = await Task.detached(priority: .userInitiated) {
@@ -20,7 +19,7 @@ enum HikePDF {
 
         let files = store.mediaFiles(for: hike, sort: .name)
         let (picked, total) = pickPhotos(files, cover: hike.coverFile)
-        let photos = picked.compactMap { thumbnail($0) }
+        let photos = (selected ?? picked).compactMap { thumbnail($0) }
 
         var box = CGRect(x: 0, y: 0, width: pageW, height: pageH)
         guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else {
@@ -44,6 +43,15 @@ enum HikePDF {
         }
         ctx.closePDF()
         return nil
+    }
+    
+    static func photoCandidates(for hike: Hike, store: HikeStore) -> [URL] {
+        store.mediaFiles(for: hike, sort: .name)
+            .filter { imageExtensions.contains($0.pathExtension.lowercased()) }
+    }
+
+    static func defaultPhotos(from images: [URL], cover: String) -> [URL] {
+        pickPhotos(images, cover: cover).0
     }
 
     // MARK: Photos
