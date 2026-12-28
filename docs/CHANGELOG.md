@@ -1,3 +1,25 @@
+## [1.2.1] - 2026-12-28
+
+### Bugs corrigés
+- Fenêtre : elle peut maintenant s'afficher sur la moitié de l'écran, et elle ne s'agrandit plus quand on replie la liste.
+- Fiche d'une randonnée : la mise en page s'adapte à la largeur de la fenêtre.
+- Fiche d'une randonnée : la corbeille est séparée des autres boutons et devient rouge au survol.
+- Fiche d'une randonnée : les coordonnées s'affichent sans parenthèses.
+- Liste : la largeur de la liste est fixe.
+- Liste : la randonnée ouverte depuis la carte globale ou créée n'est plus cachée par un filtre ou une recherche.
+- Formulaire : les valeurs proposées par le GPX utilisent la couleur du thème, et le formulaire précise que la durée du GPX comprend les pauses.
+- Coordonnées : la virgule décimale est reconnue sur la fiche et sur la carte globale.
+- Canton vide : la liste, la fiche et le PDF n'affichent plus de séparateur en trop.
+- Départ et arrivée : les lignes sont masquées quand les deux coordonnées sont vides.
+- Médias : les caractères interdits dans un nom de dossier sont remplacés.
+- Météo : les négations dans la description du temps sont reconnues.
+- Profil d'altitude : l'axe des kilomètres affiche les décimales, ce qui évite les repères en double sur les courtes randonnées.
+- Export PDF : une alerte prévient quand la carte est absente du fichier.
+
+### Modifié
+- Liste : la vignette n'est calculée qu'une fois par randonnée.
+- Aide : précisions sur les coordonnées, les filtres et l'export PDF.
+
 ## [1.2.0] - 2026-12-25
 
 ### Ajouté
