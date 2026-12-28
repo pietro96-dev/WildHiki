@@ -124,18 +124,48 @@ struct HikeFormView: View {
     }
 
     private func suggestionBanner(_ s: RouteData) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "wand.and.stars").foregroundStyle(.tint)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Valeurs détectées dans le GPX").font(.subheadline.bold())
-                Text(suggestionSummary(s)).font(.caption).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: "wand.and.stars")
+                    .foregroundStyle(HoverTheme.color)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Valeurs détectées dans le GPX").font(.subheadline.bold())
+                    Text("Appliquer remplace les valeurs saisies ci-dessous.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Appliquer") { applySuggestion() }
+                    .buttonStyle(.hoverProminent)
             }
-            Spacer()
-            Button("Appliquer") { applySuggestion() }
-                .buttonStyle(.borderedProminent)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 6)],
+                      alignment: .leading, spacing: 6) {
+                ForEach(Array(suggestionItems(s).enumerated()), id: \.offset) { _, item in
+                    Label(item.text, systemImage: item.icon)
+                        .font(.caption.weight(.medium))
+                        .lineLimit(1)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(HoverTheme.color.opacity(0.12), in: Capsule())
+                }
+            }
         }
-        .padding(10)
-        .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(HoverTheme.color.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(HoverTheme.color.opacity(0.25)))
+    }
+
+    private func suggestionItems(_ s: RouteData) -> [(icon: String, text: String)] {
+        var items: [(icon: String, text: String)] = [
+            ("point.topleft.down.to.point.bottomright.curvepath",
+             "\(numberText(roundedKm(s), maxDecimals: 2)) km")
+        ]
+        if !s.profile.isEmpty {
+            items.append(("arrow.up.right", "+\(numberText(s.ascent, maxDecimals: 1)) m"))
+            items.append(("arrow.down.right", "−\(numberText(s.descent, maxDecimals: 1)) m"))
+        }
+        if let m = s.durationMinutes { items.append(("clock", durationString(m))) }
+        items.append(("mappin.and.ellipse", "Départ et arrivée"))
+        return items
     }
 
     private var routeCard: some View {
