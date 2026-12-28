@@ -89,15 +89,30 @@ struct HikeRow: View {
 struct CoverView: View {
     @EnvironmentObject var store: HikeStore
     let hike: Hike
+    @State private var url: URL?
+    @State private var resolved = false
+
+    private struct Key: Hashable {
+        let folder: String
+        let cover: String
+        let name: String
+        let date: Date
+    }
+
+    private var key: Key {
+        Key(folder: hike.photoFolder, cover: hike.coverFile, name: hike.name, date: hike.date)
+    }
 
     var body: some View {
         Group {
-            if let url = store.coverURL(for: hike) {
+            if let url {
                 ThumbnailView(url: url, size: 56)
             } else {
                 ZStack {
                     Color.gray.opacity(0.15)
-                    Image(systemName: "mountain.2.fill").foregroundStyle(.secondary)
+                    if resolved {
+                        Image(systemName: "mountain.2.fill").foregroundStyle(.secondary)
+                    }
                 }
                 .frame(width: 56, height: 56)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -115,6 +130,9 @@ struct CoverView: View {
                     .padding(3)
             }
         }
+        .task(id: key) {
+            url = store.coverURL(for: hike)
+            resolved = true
+        }
     }
 }
-
