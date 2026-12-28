@@ -304,15 +304,20 @@ struct ContentView: View {
                         }
                         .labelStyle(.titleAndIcon)
                         .help("Modifier cette randonnée (⌘E)")
-                        
+
                         Button { startPDF(hike) } label: {
                             Label("Exporter en PDF", systemImage: "doc.richtext")
                         }
                         .disabled(isExportingPDF)
                         .help("Exporter cette randonnée en PDF")
+                    }
 
+                    ToolbarSpacer(.fixed)
+
+                    ToolbarItem {
                         Button { hikeToDelete = hike } label: {
                             Label("Supprimer", systemImage: "trash")
+                                .hoverTint(.red)
                         }
                         .help("Supprimer cette randonnée (⌘⌫)")
                     }

@@ -52,6 +52,24 @@ extension View {
     }
 }
 
+struct HoverTint: ViewModifier {
+    var color: Color
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(hovering ? color : Color.primary)
+            .shadow(color: hovering ? color.opacity(0.3) : .clear, radius: 1)
+            .scaleEffect(hovering ? 1.08 : 1)
+            .onHover { hovering = $0 }
+            .animation(.easeOut(duration: 0.15), value: hovering)
+    }
+}
+
+extension View {
+    func hoverTint(_ color: Color) -> some View { modifier(HoverTint(color: color)) }
+}
+
 struct HoverScale: ViewModifier {
     var factor: CGFloat = 1.06
     @State private var hovering = false
