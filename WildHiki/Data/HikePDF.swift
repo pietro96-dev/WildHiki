@@ -232,14 +232,16 @@ private struct PDFFirstPage: View {
                            color: hike.marmots ? .brown : .gray,
                            label: "Marmottes", value: hike.marmots ? "Observées" : "Non vues")
                 }
-                if hike.start == hike.end {
-                    PDFRow(icon: "mappin.and.ellipse", color: HoverTheme.color,
-                           label: "Départ et arrivée", value: hike.start)
-                } else {
-                    PDFRow(icon: "figure.walk.departure", color: HoverTheme.color,
-                           label: "Départ", value: hike.start)
-                    PDFRow(icon: "figure.walk.arrival", color: HoverTheme.color,
-                           label: "Arrivée", value: hike.end)
+                if !(hike.start.isEmpty && hike.end.isEmpty) {
+                    if hike.start == hike.end {
+                        PDFRow(icon: "mappin.and.ellipse", color: HoverTheme.color,
+                               label: "Départ et arrivée", value: hike.start)
+                    } else {
+                        PDFRow(icon: "figure.walk.departure", color: HoverTheme.color,
+                               label: "Départ", value: hike.start)
+                        PDFRow(icon: "figure.walk.arrival", color: HoverTheme.color,
+                               label: "Arrivée", value: hike.end)
+                    }
                 }
                 if !hike.topoSource.isEmpty {
                     PDFRow(icon: "link", color: .blue, label: "Topo",

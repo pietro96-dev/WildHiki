@@ -369,11 +369,13 @@ struct HikeDetailView: View {
                             marmotBadge
                         }
                     }
-                    if hike.start == hike.end {
-                        coordinateRow("mappin.and.ellipse", "Départ et arrivée", hike.start)
-                    } else {
-                        coordinateRow("figure.walk.departure", "Départ", hike.start)
-                        coordinateRow("figure.walk.arrival", "Arrivée", hike.end)
+                    if !(hike.start.isEmpty && hike.end.isEmpty) {
+                        if hike.start == hike.end {
+                            coordinateRow("mappin.and.ellipse", "Départ et arrivée", hike.start)
+                        } else {
+                            coordinateRow("figure.walk.departure", "Départ", hike.start)
+                            coordinateRow("figure.walk.arrival", "Arrivée", hike.end)
+                        }
                     }
                     if let url = URL(string: hike.topoSource), url.scheme?.hasPrefix("http") == true {
                         infoRow("link", .blue, "Topo") {
