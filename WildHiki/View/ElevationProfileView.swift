@@ -67,7 +67,7 @@ struct ElevationProfileView: View {
                 AxisGridLine().foregroundStyle(.secondary.opacity(0.2))
                 AxisValueLabel {
                     if let d = value.as(Double.self) {
-                        Text("\(Int(d)) km").font(.caption).foregroundStyle(.secondary)
+                        Text("\(numberText(d, maxDecimals: 1)) km").font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
