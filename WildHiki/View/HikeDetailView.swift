@@ -486,7 +486,7 @@ struct HikeDetailView: View {
     private func coordinateRow(_ icon: String, _ label: String, _ value: String) -> some View {
         infoRow(icon, HoverTheme.color, label) {
             HStack(spacing: 8) {
-                Text(value.isEmpty ? "—" : value)
+                Text(value.isEmpty ? "—" : value.trimmingCharacters(in: CharacterSet(charactersIn: "()")))
                     .font(.system(.callout, design: .monospaced))
                     .textSelection(.enabled)
                     .lineLimit(1)
