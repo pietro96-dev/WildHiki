@@ -137,7 +137,9 @@ struct HikeFormView: View {
                     .foregroundStyle(HoverTheme.color)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Valeurs détectées dans le GPX").font(.subheadline.bold())
-                    Text("Appliquer remplace les valeurs saisies ci-dessous.")
+                    Text(s.durationMinutes == nil
+                         ? "Appliquer remplace les valeurs saisies ci-dessous."
+                         : "Appliquer remplace les valeurs saisies. La durée est le temps total du GPX, pauses comprises.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
