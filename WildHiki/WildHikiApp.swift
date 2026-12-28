@@ -10,7 +10,7 @@ struct WildHikiApp: App {
                 .environmentObject(store)
                 .tint(HoverTheme.color)
                 .environment(\.locale, appLocale)
-                .frame(minWidth: 720, minHeight: 600)
+                .frame(minWidth: 720)
         }
         .commands {
             CommandGroup(replacing: .help) {

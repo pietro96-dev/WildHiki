@@ -288,6 +288,7 @@ struct ContentView: View {
             sidebar
         } detail: {
             detailView
+                .frame(minWidth: 380)
         }
     }
 
@@ -374,6 +375,7 @@ struct ContentView: View {
         }
         .overlay { emptyOverlay }
         .navigationSplitViewColumnWidth(340)
+        .background(SidebarCollapseFix())
         .toolbar {
             ToolbarItem {
                 Button { editing = Hike() } label: {
