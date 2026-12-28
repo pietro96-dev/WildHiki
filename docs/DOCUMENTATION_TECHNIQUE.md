@@ -1,6 +1,6 @@
 # WildHiki — Documentation technique
 
-*Document rédigé le 25 décembre 2026, pour la version 1.2.0 (build 1) de l'application.*
+*Document rédigé le 28 décembre 2026, pour la version 1.2.1 (build 1) de l'application.*
 
 > **Nom de l'application.** L'application s'appelle « WildHiki » (`WildHiki.xcodeproj`, `WildHiki.app`). Pour des raisons historiques, certains fichiers et dossiers gardent le préfixe « MesRandos » : `WildHikiApp.swift` et le dossier de données `~/Documents/MesRandos/`.
 
@@ -328,7 +328,7 @@ flowchart LR
 2. Si la randonnée n'a aucune photo (`HikePDF.photoCandidates`), l'export passe directement à l'étape 5 avec une liste vide.
 3. Sinon, `pdfHike` ouvre la feuille `PDFPhotoPicker`, initialisée avec la sélection par défaut (`HikePDF.defaultPhotos`).
 4. L'utilisateur choisit et ordonne jusqu'à 6 photos, puis valide : la closure `onExport` renvoie la liste choisie à `ContentView`, qui attend 300 ms (le temps que la feuille se ferme) avant de continuer.
-5. `exportPDF(_:photos:)` ouvre le panneau d'enregistrement, puis appelle `HikePDF.export(hike:store:to:photos:)`. À la fin, le fichier est révélé dans le Finder, ou un message d'erreur s'affiche.
+5. `exportPDF(_:photos:)` ouvre le panneau d'enregistrement, puis appelle `HikePDF.export(hike:store:to:photos:)`. `HikePDF.export` renvoie un `PDFExportOutcome` (erreur éventuelle et liste de réserves). En cas de réussite, le fichier est révélé dans le Finder ; s'il y a des réserves (carte absente, par exemple), une alerte « PDF créé, avec une réserve » les détaille.
 6. `isExportingPDF` désactive le bouton pendant la génération.
 
 ## 5. Modèle de données
@@ -340,8 +340,8 @@ flowchart LR
 | `id` | `UUID` | Identifiant unique, utilisé partout (sélection, clés). |
 | `date` | `Date` | Date de la randonnée. |
 | `name` | `String` | Nom / sommet. Obligatoire dans le formulaire. |
-| `canton` | `String` | Un ou plusieurs cantons séparés par « / » (`cantons` les découpe). |
-| `start`, `end` | `String` | Coordonnées au format `(lat, lon)`, 6 décimales, point décimal, telles que produites par `coordText`. L'analyse de la carte globale accepte aussi `lat, lon` sans parenthèses. Si `start` et `end` sont égaux, la fiche affiche « Départ et arrivée ». |
+| `canton` | `String` | Un ou plusieurs cantons séparés par « / » (cantons les découpe). Les segments vides sont ignorés à l'affichage (liste, en-tête de la fiche, PDF) : un canton vide n'affiche plus de séparateur orphelin. |
+| `start`, `end` | `String` | Coordonnées au format (lat, lon), 6 décimales, point décimal, telles que produites par `coordText`. La lecture, commune à la fiche et à la carte globale (`coordinate(from:)`), accepte aussi lat, lon sans parenthèses et la virgule décimale (46,330880, 7,290696). Si `start` et `end` sont égaux, la fiche affiche « Départ et arrivée ». Si les deux sont vides, ni la fiche ni le PDF n'affichent de ligne de coordonnées. |
 | `difficulty` | `String` | Cotation CAS, valeur de `Cotation.all` (ex. `T3/T4`). |
 | `distanceKm` | `Double` | Distance en km. |
 | `ascent`, `descent` | `Double` | Dénivelés en mètres. |
@@ -374,6 +374,7 @@ Dans `Formatting.swift` :
 - `numberText(_:maxDecimals:)` : nombre formaté avec `appLocale`, avec au plus N décimales (distances, dénivelés, bilan). Exceptions : la saisie dans `HikeFormView.swift` (`DecimalField.format` pour la distance et les dénivelés, et les champs heures et minutes), qui supprime les séparateurs de milliers.
 - `durationString(_:)` (forme « 10 h 05 min »), `Date.longText` (« Mardi 18 août 2026 », avec majuscule initiale), `Date.shortText`, `Date.timeText`, `Date.shortDateTimeText`, `Date.monthShortText` (mois abrégé, utilisé par l'axe du bilan dans `StatsView.swift`) : formatage d'affichage, qui suit `appLocale`.
 - `metersText(_:)` (altitude arrondie à l'entier) et `coordText(_:)` (`(lat, lon)`, 6 décimales, point décimal).
+- `coordinate(from:)` : lecture unique des coordonnées saisies ou importées. Les parenthèses sont facultatives, les séparateurs peuvent être un espace, un point-virgule ou une virgule, et la virgule décimale est acceptée. Chaque nombre doit avoir une partie décimale, la latitude est limitée à 90 et la longitude à 180. Renvoie nil sinon. Utilisée par `HikeDetailView` et `GlobalMapSheet` : ne pas réintroduire de lecture locale.
 - `posixFormatter(_:)`, `Date.fileDayText` (`yyyy-MM-dd`) et `Date.fileStampText` (`yyyy-MM-dd-HHmmss`) : noms de dossiers et de sauvegardes, lecture des dates EXIF. Ils utilisent la locale neutre `en_US_POSIX`, donc la langue du Mac n'a aucune influence. Ne jamais les remplacer par un formateur qui suit `appLocale` : le lien avec les anciens dossiers et sauvegardes serait coupé.
 
 ### 5.4 Cotation et couleurs (`Cotation.swift`)
@@ -411,6 +412,7 @@ MesRandos/
 - Les fichiers médias ne sont reliés à une randonnée que par le **nom** du dossier (`photoFolder`). Renommer un dossier à la main dans le Finder sans mettre à jour la fiche coupe le lien.
 - Un fichier GPX ou un dossier de médias peut être partagé par plusieurs randonnées. À la suppression avec option « corbeille », ils ne sont mis à la corbeille que s'ils ne sont utilisés par aucune autre fiche.
 - Le nom proposé pour un dossier de médias est `AAAA-MM-JJ - Nom de la randonnée` (`Hike.suggestedFolder`). La reconstitution depuis les fichiers (voir 7.3) s'appuie sur ce préfixe de date pour retrouver la date et le nom.
+- Les caractères « / » et « : », qui ne peuvent pas figurer dans un nom de dossier, sont neutralisés par `Hike.suggestedFolder` et à la saisie dans le formulaire.
 - L'export zip complet compresse **tout** le dossier `MesRandos` : `randos.json`, `GPX/`, `Medias/`, mais aussi `Sauvegardes/` et les éventuelles copies `avant-restauration` et `corrompu`.
 - Les PDF ne sont pas enregistrés dans `MesRandos` : l'utilisateur choisit leur emplacement à chaque export.
 
@@ -501,7 +503,7 @@ Pour ajouter un autre menu ou un raccourci global, compléter ce bloc `.commands
 
 ### 8.2 `ContentView.swift`
 
-Fenêtre principale : `NavigationSplitView` (liste à gauche, fiche à droite).
+**Fenêtre principale** : `NavigationSplitView` (liste à gauche, fiche à droite). La colonne de la liste a une largeur fixe de 340 pt (.`navigationSplitViewColumnWidth(340)`).
 
 Types définis dans le fichier : `SortOption` (tris : date décroissante ou croissante, distance, dénivelé, durée, nom), `StatusFilter` (toutes, faites, prévues) et `HikeGroup` (une section de la liste).
 
@@ -519,6 +521,7 @@ Logique de la liste :
 2. `groups` construit les sections : « Prévues » (tri par date croissante) en premier, puis une section par année si le tri est par date, sinon une section unique « Triées par … ». `sorted(_:)` applique le tri choisi.
 3. La sélection est un `Hike.ID?` ; le détail est retrouvé par `store.hikes.first(where:)`.
 4. **Navigation au clavier** : la liste est focusable (`listFocused`) ; `onMoveCommand` appelle `moveSelection(by:)` avec les flèches haut et bas, et la liste défile jusqu'à la ligne sélectionnée.
+5. **Sélection depuis ailleurs** : pour sélectionner une randonnée depuis la carte globale ou juste après une création, on appelle `select(_:)` et non `selection = …`. Si la randonnée n'est pas dans `filtered`, `select(_:)` appelle `clearFilters()` (recherche, statut, difficulté, canton) pour que la fiche ouverte soit toujours visible dans la liste. Tout nouveau filtre doit être ajouté à `clearFilters()`.
 
 Fiche : `detailView` affiche `HikeDetailView` (avec `.id(hike.id)`) et une barre d'outils : Modifier, Exporter en PDF (désactivé pendant la génération, `isExportingPDF`) et Supprimer. Sans sélection, un `ContentUnavailableView` l'indique.
 
@@ -529,18 +532,18 @@ Fiche : `detailView` affiche `HikeDetailView` (avec `.id(hike.id)`) et une barre
 - **Alertes** : récupération de données (`store.recovery`), messages d'information (`backupMessage`), confirmation de suppression, de restauration depuis une sauvegarde et depuis un zip.
 - **Menu sauvegardes** (icône disque) : appelle les méthodes du store, plus « Ouvrir le dossier des données ».
 - **Actions** : `delete`, `moveSelection`, `chooseZipForRestore`, `startPDF`, `exportPDF(_:photos:)` et `exportBackup`.
-- Chaque ligne de la liste est une `HikeRow` (voir 8.10). `CoverView`, définie dans le même fichier, affiche la vignette via `store.coverURL(for:)` et superpose la pastille de cotation.
+- Chaque ligne de la liste est une `HikeRow` (voir 8.10). `CoverView`, définie dans le même fichier, affiche la vignette via `store.coverURL(for:)` et superpose la pastille de cotation. `exportPDF` reçoit un `PDFExportOutcome` : une erreur s'affiche telle quelle, et des réserves (carte absente, par exemple) s'affichent dans `backupMessage` sous « PDF créé, avec une réserve ».
 
 ### 8.3 `HikeFormView.swift`
 
 Formulaire en feuille de 560 × 720, découpé en sept cartes : GPX, Itinéraire, Effort, Conditions, Animaux, Photos et sources, Remarque.
 
-- **Suggestion GPX** : `.task(id: hike.gpxFile)` charge le GPX en arrière-plan ; si ses valeurs diffèrent de celles saisies (`suggestionDiffers`), un encadré propose **Appliquer** (`applySuggestion`). Le dénivelé n'est repris que si le GPX contient des altitudes (`!s.profile.isEmpty`), et la durée uniquement si le GPX contient des horodatages. Le choix du fichier passe par `store.importGPX(_:)`. Si la copie échoue, l'état `gpxNotice` affiche un message orange dans la carte GPX et le fichier de la randonnée n'est pas modifié.
+- **Suggestion GPX** : `.task(id: hike.gpxFile)` charge le GPX en arrière-plan ; si ses valeurs diffèrent de celles saisies (`suggestionDiffers`), un encadré propose **Appliquer** (`applySuggestion`). Le dénivelé n'est repris que si le GPX contient des altitudes (`!s.profile.isEmpty`), et la durée uniquement si le GPX contient des horodatages. Le choix du fichier passe par `store.importGPX(_:)`. Si la copie échoue, l'état `gpxNotice` affiche un message orange dans la carte GPX et le fichier de la randonnée n'est pas modifié. Quand le GPX contient une durée, un texte précise qu'elle inclut les pauses.
 - **Avertissements** : `warnings` signale durée ou distance à zéro et date future pour une randonnée non « prévue » ; l'alerte permet d'enregistrer quand même.
 - **Conditions** : propose des boutons météo (`Weather.chips`, défini dans `Weather.swift`) qui ajoutent le mot séparé par « / ». Si des accompagnants existent déjà dans l'historique (`!companionSuggestions.isEmpty`), affiche les 6 plus fréquents. L'interrupteur **Marmottes** est affiché dans tous les cas, indépendamment de l'historique des accompagnants.
-- **Itinéraire** : sommet, date (`DateField`), statut (sélecteur Faite / Prévue), canton, départ et arrivée au format `lat, lon`.
+- **Itinéraire** : sommet, date (`DateField`), statut (sélecteur Faite / Prévue), canton, départ et arrivée au format `lat`, `lon` (parenthèses facultatives, point ou virgule décimale).
+- **Nom de la randonnée** : « / » et « : » ne peuvent pas figurer dans un nom de dossier. Ils sont neutralisés à la saisie (comme dans `Hike.suggestedFolder`), et un message informatif en avertit l'utilisateur dans le formulaire.
 - **Effort** : un bouton de cotation ouvre un popover avec la liste `Cotation.all` ; quatre tuiles `EditTile` saisissent distance, durée (heures et minutes), dénivelé + et dénivelé −. Un point ou une virgule fonctionnent.
-- **Conditions** : propose des boutons météo (`Weather.chips`, défini dans `Weather.swift`) qui ajoutent le mot séparé par « / ». Si des accompagnants existent déjà dans l'historique (`!companionSuggestions.isEmpty`), affiche les 6 plus fréquents.
 - **Animaux** : un sélecteur « Observées / Non vues » pour les marmottes, toujours affiché.
 - **Médias** : `mediaZone` (zone de dépôt acceptant fichiers et dossiers via `dropDestination(for: URL.self)`, bouton *Ajouter…*), vignettes `FormMediaThumb` (84 × 84), croix de retrait, étoile de couverture. L'ajout passe entièrement par `store.importMedia(_:into:)` : c'est lui qui ouvre les dossiers, ne garde que les photos et vidéos, et renomme les fichiers dont le nom existe déjà (`IMG_0001 2.jpg`). Le formulaire ne fait aucun tri lui-même ; si rien n'a été copié, il affiche « Aucune photo ou vidéo n'a été ajoutée ». L'état `addedURLs` mémorise les fichiers réellement copiés pendant la session, tels que les renvoie `importMedia` (noms numérotés compris) : annuler le formulaire retire exactement ceux-là. Retirer un fichier passe par `requestRemove` : un fichier ajouté pendant la session (présent dans `addedURLs`) part aussitôt à la Corbeille (`removeNow`) ; un fichier qui existait déjà est mémorisé dans `toTrash`, filtré de la grille par `refreshMedia`, signalé par un message orange, et n'est mis à la Corbeille que dans `save()`. Le dossier est fixé au premier ajout (nom proposé calculé à ce moment-là).
 - **Composants annexes** : `DecimalField` (accepte point ou virgule), `EditTile`, `DateField` (calendrier graphique en popover) et `FormMediaThumb`, une miniature de 320 pixels au plus, générée avec ImageIO, dont la taille est paramétrable et qui est réutilisée par `PDFPhotoPicker`. Le style de champ `.formField()` vient des composants (voir 8.10).
@@ -554,7 +557,7 @@ Fiche en lecture, dans un `ScrollView`. De haut en bas : en-tête `HikeHeroHeade
 
 - Le GPX est chargé en tâche détachée dans `loadRoute()` (`.task(id: hike.gpxFile)`) ; il alimente la carte, le profil, les repères kilométriques et la grande carte. Sans tracé, la zone de la carte affiche un message (« Aucun fichier GPX », « Introuvable : … » ou l'erreur de lecture).
 - L'état `hoverPoint` relie le profil et la carte : le point survolé dans le profil est transmis à `RouteMapView` (`highlight`).
-- **Infos** : deux colonnes de `StatTile` (distance, durée, dénivelé +, dénivelé −), puis une carte avec météo (icône colorée par `weatherColor`), accompagnants, marmottes (badge), départ et arrivée, et topo. Pour les coordonnées, `parseCoordinate` reconnaît le format `(lat, lon)` ; un bouton « Afficher dans Plans » (`openInMaps`) et un bouton copier (`copyButton`, avec le retour « Copié » pendant 1,5 s) sont proposés. Le topo est un lien (`Link`) quand il commence par `http`, avec un bouton copier ; sinon, c'est du texte. Le nom du fichier GPX s'affiche sous la carte.
+- **Infos** : deux colonnes de `StatTile` (distance, durée, dénivelé +, dénivelé −), puis une carte avec météo (icône colorée par `weatherColor`), accompagnants, marmottes (badge), départ et arrivée, et topo. Pour les coordonnées, `coordinate(from:)` (`Formatting.swift`, voir 5.3) reconnaît (`lat`, `lon`) avec ou sans parenthèses, en point ou en virgule décimale. Si le départ et l'arrivée sont tous deux vides, les lignes de coordonnées ne sont pas affichées ; un bouton « Afficher dans Plans » (`openInMaps`) et un bouton copier (`copyButton`, avec le retour « Copié » pendant 1,5 s) sont proposés. Le topo est un lien (`Link`) quand il commence par `http`, avec un bouton copier ; sinon, c'est du texte. Le nom du fichier GPX s'affiche sous la carte.
 - **Carte** : `RouteMapView` avec la couleur de la cotation (`lineColor`), un sélecteur de fond de carte en haut à gauche, et cinq boutons ronds en haut à droite : **agrandir** (ouvre `HikeMapSheet`, voir 8.8), recentrer, repères km (préférence `showKm`), départ dans Plans, itinéraire à pied jusqu'au départ. La mention « © swisstopo » apparaît quand le style n'est pas « Plan ».
 - **Galerie** : boutons *Ajouter…*, *Ouvrir le dossier* et *Recharger* ; sélecteur de tri (`mediaSort`, par date par défaut) ; curseur de taille des vignettes (`thumbSize`, de 90 à 240) ; grille de `PhotoTile`.
 - `reload()` recharge les fichiers à l'apparition, au changement de tri et quand la randonnée change (`.onChange(of: hike)`). La liste triée par nom s'affiche tout de suite. Avec le tri par date, `reload()` lance en arrière-plan `store.sortedByDate(_:)`, car la lecture des dates EXIF est lente avec beaucoup de photos. La tâche est mémorisée dans `reloadTask` et annulée à chaque nouveau rechargement, pour qu'un résultat périmé n'écrase pas le bon. Si la grille affichée contient déjà des fichiers de la nouvelle liste, elle est gardée telle quelle pendant le calcul, et n'est remplacée que si l'ordre diffère : fermer la visionneuse ne réordonne donc pas la grille. `autoCover` mémorise la couverture automatique (premier fichier par ordre de nom) pour afficher l'étoile.
@@ -569,9 +572,9 @@ Carte globale : `GlobalMapSheet` (la feuille SwiftUI de 1100 × 680 : en-tête, 
 
 L'**en-tête** affiche un résumé (« n randonnée(s) · m point(s) de départ », plus « · k sans position » si besoin), le menu **Période** (`HoverMenu`), le sélecteur **Toutes / Faites / Prévues**, le sélecteur de fond de carte, et trois boutons : recentrer, légende (touche I) et fermer (Échap).
 
-1. À l'ouverture, `loadTracks()` (asynchrone) appelle `await TrackCache.shared.coords(for:)` pour chaque tracé, l'un après l'autre, pendant qu'un indicateur « Lecture des GPX… » s'affiche. Cet acteur (`Data/TrackCache.swift`) lit le GPX, le **sous-échantillonne** à 400 à 800 points environ (un point tous les n / 400, plus le dernier) et garde le résultat en mémoire selon la date de modification du fichier : un GPX modifié est relu. Le cache n'est pas enregistré sur disque : il repart à zéro à chaque lancement.
+1. À l'ouverture, `loadTracks()` (asynchrone) appelle `await TrackCache.shared.coords(for:)` pour chaque tracé, l'un après l'autre, pendant qu'un indicateur « Lecture des GPX… » s'affiche. Cet acteur (`Data/TrackCache.swift`) lit le GPX, le **sous-échantillonne** à 400 à 800 points environ (un point tous les n / 400, plus le dernier) et garde le résultat en mémoire selon la date de modification du fichier : un GPX modifié est relu. Le cache n'est pas enregistré sur disque : il repart à zéro à chaque lancement. **Limite connue** : la lecture séquentielle ralentit l'ouverture quand il y a beaucoup de GPX non encore en cache. Une lecture en parallèle est prévue en 1.2.2.
 2. `visible` applique le filtre d'année et le filtre de statut. `lines` produit les polylignes ; `clusters` regroupe les départs situés à moins de **150 m** les uns des autres (valeur dans le code). Le niveau d'un groupe est le plus élevé de ses randonnées.
-3. Le point de départ vient du premier point du GPX, sinon des coordonnées du champ `start` (analyse tolérante dans `parseCoord`, avec ou sans parenthèses).
+3. Le point de départ vient du premier point du GPX, sinon des coordonnées du champ `start` (lecture partagée `coordinate(from:)`, voir 5.3 : parenthèses facultatives, point ou virgule décimale).
 4. Un clic sur une épingle appelle `onSelectCluster` : les identifiants vont dans `selectedIDs`, `selectionCard` liste les randonnées (cotation, nom, date, distance), de la plus récente à la plus ancienne, et la carte zoome sur elles (`focusOn`, avec une marge en bas pour ne pas être cachée par la carte). Cliquer une ligne appelle `onOpen(id)` (qui sélectionne la fiche dans `ContentView`) puis ferme la feuille.
 5. Survoler une ligne de la carte de sélection (`hoveredID`) met en évidence le tracé correspondant : les autres sont atténués (`styleLine`, opacité 25 %) et le tracé survolé passe de 3 à 5 pt. `refreshLineStyles` met à jour les rendus sans reconstruire les overlays.
 6. Les polylignes ont la couleur de leur niveau de cotation, et sont en tirets (6, 5) pour une randonnée prévue. Une épingle qui regroupe plusieurs randonnées est violette avec leur nombre ; une épingle seule a la couleur du niveau, avec le symbole d'un marcheur.
@@ -589,7 +592,7 @@ L'**en-tête** affiche un résumé (« n randonnée(s) · m point(s) de départ 
 
 - **Tracé** : une `AreaMark` (dégradé de `HoverTheme.color`, de 35 % à 3 % d'opacité) et une `LineMark` (trait de 2 pt de la même couleur), avec une interpolation `.monotone`.
 - **Échelles** : l'axe X va de 0 à la distance totale (au moins 0,1 km). L'axe Y va de l'altitude minimale moins une marge basse à la maximale plus une marge haute. La marge haute est de 18 % de l'écart (au moins 30 m) ; la marge basse est de 35 % (au moins 60 m), pour laisser la place à l'étiquette du point bas.
-- **Axes** : environ 6 repères en X (« n km »), altitudes formatées par `metersText` en Y, grille à 20 % d'opacité.
+- **Axes** : environ 6 repères en X (« n km »), altitudes formatées par `metersText` en Y, grille à 20 % d'opacité. Les repères kilométriques décimaux (courtes randonnées) gardent leurs décimales : ils ne sont plus tronqués à l'entier, ce qui produisait des étiquettes en double.
 - **Extrêmes** : le point le plus haut est marqué en rouge et le plus bas en bleu, chacun avec une pastille (altitude, et heure si le GPX en contient).
 - **Survol** : une zone transparente (`chartOverlay`) suit la souris avec `onContinuousHover`. Elle convertit la position en kilomètres (`proxy.value(atX:)`) puis choisit le `ProfilePoint` le plus proche, écrit dans le `Binding` `hover`. Quand la souris quitte le graphique, `hover` repasse à `nil`.
 - **Affichage du point survolé** : une ligne verticale (`RuleMark`), un point (`PointMark`) et une pastille « km · altitude · heure » (l'heure seulement si elle est connue).
@@ -708,8 +711,8 @@ Les composants réutilisables sont dans `View/Components/`. Ils partagent un pet
 | `HoverSegmentedControl.swift` | `HoverSegmentedControl(options:selection:label:)` : sélecteur segmenté, le segment choisi prend la couleur du thème | Statut de la liste, tri des médias, fond de carte, formulaire |
 | `HoverSlider.swift` | `HoverSlider(value:range:)` : curseur personnalisé dont le bouton utilise l'effet de verre (`glassEffect`, macOS 26) ; il reste accessible comme un `Slider` standard | Taille des vignettes de la fiche |
 | `FormField.swift` | `FormFieldModifier` et `.formField()` : style des champs de texte (fond, contour qui prend la couleur du thème au survol ou au focus) | Formulaire |
-| `HikeHeroHeader.swift` | En-tête de la fiche : la couverture (vignette de 1200 × 700) en fond, ou un dégradé de la couleur du thème sans couverture ; cotation, pastille « Prévue », nom, date et canton ; bouton « Marquer comme faite » (`onMarkDone`) | `HikeDetailView` |
-| `HikeRow.swift` | `HikeRow` : une ligne de la liste (vignette avec cotation, nom, date, canton, badge « Prévue », météo, distance, dénivelé). Elle est colorée par le thème quand elle est sélectionnée, grisée au survol. `CoverView`, dans le même fichier, affiche la vignette | `ContentView` |
+| `HikeHeroHeader.swift` | En-tête de la fiche : la couverture (vignette de 1200 × 700) en fond, ou un dégradé de la couleur du thème sans couverture ; cotation, pastille « Prévue », nom, date et canton ; bouton « Marquer comme faite » (`onMarkDone`). La date et le canton sont joints de la même façon : un canton vide n'affiche pas de séparateur. | `HikeDetailView` |
+| `HikeRow.swift` | `HikeRow` : une ligne de la liste (vignette avec cotation, nom, date, canton, badge « Prévue », météo, distance, dénivelé). La date et le canton sont joints par « · » en ignorant les segments vides. Elle est colorée par le thème quand elle est sélectionnée, grisée au survol. `CoverView`, dans le même fichier, affiche la vignette | `ContentView` |
 | `PhotoTile.swift` | Vignette carrée de la galerie (aperçu de 600 pixels via `QLThumbnailGenerator`, agrandissement de 8 % au survol, icône de lecture pour les vidéos, curseur « lien ») | `HikeDetailView` |
 | `StatTile.swift` | Tuile d'une valeur : icône dans un carré coloré, libellé et valeur | Fiche, bilan |
 | `StatChip.swift` | Pastille compacte : icône colorée et valeur | En-tête de `HikeMapSheet` |
@@ -745,20 +748,20 @@ Fonction **synchrone**, à appeler hors du thread principal (`Task.detached`).
    - **le profil** : un point tous les `n / 400` points du tracé (`n` étant le nombre de points du GPX, division entière), plus le dernier, soit **400 à 800 points environ**. Chaque altitude est la moyenne glissante de 5 points consécutifs du profil lui-même ; chaque point garde sa position et son heure ;
    - **les dénivelés** : calculés sur tous les points après lissage (moyenne glissante de 5), avec un seuil d'hystérésis de **3 m** (`gainLoss`), arrondis à 0,1 m ;
    - **la durée** : écart entre la première et la dernière date (temps écoulé, **pauses incluses**), en minutes ; `nil` sans dates.
-      - **la date de départ** (`startDate`) : l'heure du premier point, utilisée notamment par la reconstitution depuis les fichiers (voir 7.3) ;
+      - **la date de départ** (`startDate`) : l'heure du premier point, utilisée notamment par la reconstitution depuis les fichiers (voir 7.3) ; Le formulaire le précise à l'utilisateur quand une durée est proposée ;
 4. Sans altitude exploitable, `profile` est vide et les dénivelés valent 0 ; le formulaire ne propose alors pas d'appliquer les dénivelés.
 
 Les valeurs saisies à la main peuvent différer légèrement de celles du GPX (autre algorithme de lissage ou autre seuil dans l'appareil d'origine). Le seuil se règle dans `gainLoss(threshold:)`.
 
 ## 10. Export PDF (`HikePDF.swift`)
 
-`HikePDF.export(hike:store:to:photos:)` (async, `@MainActor`) retourne `nil` si tout va bien, sinon un message d'erreur. Le paramètre `photos` est la liste de photos choisie dans le sélecteur (voir 8.9) ; s'il est absent, `pickPhotos` choisit automatiquement.
+`HikePDF.export(hike:store:to:photos:)` (async, `@MainActor`) retourne un `PDFExportOutcome : error` (message d'erreur, `nil` si l'export a réussi) et `warnings` (réserves à signaler sans échec de l'export). Le paramètre `photos` est la liste de photos choisie dans le sélecteur (voir 8.9) ; s'il est absent, `pickPhotos` choisit automatiquement.
 
-1. Charge le GPX en tâche détachée.
-2. `mapImage` télécharge les tuiles swisstopo (`ch.swisstopo.pixelkarte-farbe`, projection Web Mercator 3857) en parallèle (`withTaskGroup`), choisit le niveau de zoom (entre 5 et 17) pour que le tracé tienne dans 1030 × 420 px avec une marge de 15 % (`1.15`), les assemble dans un `NSBitmapImageRep`, puis dessine le tracé (liseré blanc de 8 pt, puis trait de 4,5 pt à la couleur de la cotation), le point d'arrivée (gris foncé, uniquement s'il est à au moins 100 m du départ), le point de départ (vert) et la mention « © swisstopo ». Sans réseau (aucune tuile reçue), la carte est simplement omise ; si quelques tuiles manquent, leur emplacement reste gris clair.
+1. Charge le GPX en tâche détachée. *Si le GPX est illisible, une réserve est ajoutée (« le PDF n'a ni carte ni profil d'altitude »).*
+2. `mapImage` télécharge les tuiles swisstopo (`ch.swisstopo.pixelkarte-farbe`, projection Web Mercator 3857) en parallèle (`withTaskGroup`), choisit le niveau de zoom (entre 5 et 17) pour que le tracé tienne dans 1030 × 420 px avec une marge de 15 % (`1.15`), les assemble dans un `NSBitmapImageRep`, puis dessine le tracé (liseré blanc de 8 pt, puis trait de 4,5 pt à la couleur de la cotation), le point d'arrivée (gris foncé, uniquement s'il est à au moins 100 m du départ), le point de départ (vert) et la mention « © swisstopo ». `mapImage` renvoie l'image et le nombre de tuiles manquantes. Sans réseau (aucune tuile reçue), la carte est omise et une réserve l'indique. Si quelques tuiles manquent, leur emplacement reste gris clair et une réserve donne leur nombre (cas fréquent hors de Suisse, où swisstopo n'a pas de tuiles). Aucune réserve n'est émise pour une randonnée sans GPX, puisqu'aucune carte n'était attendue.
 3. `pickPhotos` retient au plus 6 images (la couverture en premier, les autres réparties régulièrement sur l'ensemble) ; `thumbnail` les réduit à 800 px max. `photoCandidates` (images seulement) et `defaultPhotos` alimentent le sélecteur de photos.
 4. Les pages sont des vues SwiftUI (595 × 842 pt, A4) rendues avec `ImageRenderer` dans un `CGContext` PDF :
-   - `PDFFirstPage` : titre, cotation (avec la mention « Échelle CAS » et la pastille « Prévue » le cas échéant), chiffres (`PDFStat`), détails (`PDFRow` : météo, compagnons, marmottes pour une randonnée faite, départ et arrivée, lien du topo), carte, profil (`PDFProfile`, avec lignes d'altitude et marqueur rouge du point haut), remarque courte (`PDFRemarkBox`) et pied de page « WildHiki · exporté le … ». Si la remarque est trop longue, une note renvoie à la page suivante.
+   - `PDFFirstPage` : titre, cotation (avec la mention « Échelle CAS » et la pastille « Prévue » le cas échéant), chiffres (`PDFStat`), détails (`PDFRow` : météo, compagnons, marmottes pour une randonnée faite, départ et arrivée, lien du topo), carte, profil (`PDFProfile`, avec lignes d'altitude et marqueur rouge du point haut), remarque courte (`PDFRemarkBox`) et pied de page « WildHiki · exporté le … ». Si la remarque est trop longue, une note renvoie à la page suivante. La date et le canton sont joints par « · » en ignorant les segments vides ; les lignes de départ et d'arrivée disparaissent si les deux sont vides.
    - `PDFRemarkPage` : ajoutée si la remarque est trop longue pour la première page (`Hike.remarkFitsOnFirstPage`, extension privée). La limite est de 380 caractères ou 6 lignes sans topo, et de 200 caractères ou 4 lignes avec un topo, qui prend de la place.
    - `PDFPhotosPage` : photos par deux en grille (jusqu'à 3 lignes), avec « n sur total » dans le titre (`total` est le nombre d'images de la randonnée). Elle est omise si aucune photo n'est choisie.
 5. Les vues du PDF forcent le mode clair (`.environment(\.colorScheme, .light)`).
@@ -805,7 +808,7 @@ Le nom d'une propriété est aussi sa clé dans `randos.json` : ne renomme jamai
 ### 14.2 Ajouter un filtre ou un tri à la liste
 
 - Tri : ajouter un cas à `SortOption` (libellé inclus) et au `switch` de `sorted(_:)` dans `ContentView`.
-- Filtre : ajouter un `@State`, une condition dans `matches(_:)`, un `Picker` dans le menu de `filterBar`, et l'inclure dans `isFiltered` et dans « Réinitialiser les filtres ».
+- Filtre : ajouter un `@State`, une condition dans `matches(_:)`, un `Picker` dans le menu de `filterBar`, et l'inclure dans `isFiltered` et dans « Réinitialiser les filtres » ainsi que dans `clearFilters()` (utilisée par `select(_:)`, voir 8.2).
 
 ### 14.3 Ajouter un style de carte
 
@@ -829,7 +832,7 @@ Modifier le seuil de `GPXLoader.gainLoss(_:threshold:)` (3 m par défaut) ou la 
 
 ### 14.8 Ajouter un format d'export
 
-S'inspirer de `exportPDF` dans `ContentView` : panneau `NSSavePanel`, tâche asynchrone, drapeau `isExportingPDF` qui désactive le bouton pendant l'export, message d'erreur remonté par `backupMessage`.
+S'inspirer de `exportPDF` dans `ContentView` : panneau `NSSavePanel`, tâche asynchrone, drapeau `isExportingPDF` qui désactive le bouton pendant l'export, message remonté par `backupMessage` (erreur ou réserves d'un `PDFExportOutcome`).
 
 ### 14.9 Ajouter un type de temps
 
@@ -840,7 +843,7 @@ S'inspirer de `exportPDF` dans `ContentView` : panneau `NSSavePanel`, tâche asy
 
 ## 15. Build et distribution
 
-- **Configuration** : *General* : version 1.2.0, build 1, App Icon `AppIcon`. *Info* : `Localizations` contient le français (pour que les fenêtres système, comme le panneau d'enregistrement, s'affichent en français) ; la clé `CFBundleLocalizations` est dans `WildHiki-Info.plist`. Catégorie d'application : Voyage.
+- **Configuration** : *General* : version 1.2.1, build 1, App Icon `AppIcon`. *Info* : `Localizations` contient le français (pour que les fenêtres système, comme le panneau d'enregistrement, s'affichent en français) ; la clé `CFBundleLocalizations` est dans `WildHiki-Info.plist`. Catégorie d'application : Voyage.
 - **Signature** : « Sign to Run Locally » (signature ad hoc). Il n'y a pas de compte Apple Developer payant, donc **pas de notarisation**.
 - **Architectures** : *Standard Architectures* (Apple Silicon et Intel), *Build Active Architecture Only* à `No` en Release.
 - **Fabrication** : *Product > Archive*. L'assistant *Distribute App* propose « Direct Distribution » (qui exige un compte payant) ; la méthode utilisable est *Custom > Copy App*, ou bien copier l'app depuis l'archive (clic droit sur le `.xcarchive` > *Afficher le contenu du paquet* > `Products/Applications`).
@@ -857,7 +860,7 @@ S'inspirer de `exportPDF` dans `ContentView` : panneau `NSSavePanel`, tâche asy
 5. Créer deux randonnées avec le même départ : une seule épingle violette « 2 » sur la carte globale, qui liste les deux.
 6. Ouvrir la visionneuse : navigation, zoom, lecture d'une vidéo, suppression d'un fichier.
 7. Ouvrir le bilan : totaux, graphique par année et par mois, records.
-8. Exporter un PDF (avec et sans remarque longue, avec et sans réseau, avec et sans photos : le sélecteur ne s'ouvre pas si la randonnée n'a aucune image).
+8. Exporter un PDF (avec et sans remarque longue, avec et sans réseau, avec et sans photos : le sélecteur ne s'ouvre pas si la randonnée n'a aucune image). Sans réseau, l'export réussit mais une alerte « PDF créé, avec une réserve » signale que la carte est absente.
 9. Créer une sauvegarde manuelle, exporter un zip, puis restaurer chacun.
 10. Corrompre volontairement une **copie** de `randos.json` : l'alerte de récupération doit apparaître et rien ne doit être écrasé.
 11. Vérifier le mode sombre, le menu Aide et le titre de la fenêtre d'aide (qui doivent afficher « Aide pour l'app WildHiki ») et les raccourcis (⌘N, ⌘F, ⌘E, ⌘⌫, ⌘?).
@@ -868,6 +871,10 @@ S'inspirer de `exportPDF` dans `ContentView` : panneau `NSSavePanel`, tâche asy
 16. Ouvrir la grande carte d'une randonnée dont le GPX contient des heures : les repères kilométriques, le sommet et le curseur de survol affichent l'heure ; avec un GPX sans heures, ils n'affichent que le kilométrage ou l'altitude. Le style de carte et les repères kilométriques restent identiques à ceux de la fiche.
 17. Dans le sélecteur de photos du PDF : choisir et retirer des photos (6 au maximum), réordonner par glisser-déposer, utiliser « Par défaut » et « Tout retirer », exporter. Les photos du PDF suivent l'ordre choisi.
 18. Ouvrir la carte globale : le menu « Période » et les repères « Faites / Prévues » filtrent les tracés, et un clic sur une épingle ouvre la fiche correspondante.
+19. Créer une randonnée avec un canton vide : ni la liste, ni la fiche, ni le PDF n'affichent de séparateur orphelin.
+20. Saisir un nom contenant « / » ou « : » : le message du formulaire apparaît et le dossier créé a un nom valide.
+21. Saisir un départ avec virgule décimale (46,330880, 7,290696) : la fiche et la carte globale le reconnaissent.
+22. Activer un filtre qui exclut une randonnée, puis l'ouvrir depuis la carte globale : les filtres sont vidés et la fiche est visible dans la liste.
 
 ## Annexe : glossaire
 
