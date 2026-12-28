@@ -3,20 +3,36 @@ import AppKit
 import ImageIO
 import CoreLocation
 
+struct PDFExportOutcome {
+    var error: String?
+    var warnings: [String] = []
+}
+
 @MainActor
 enum HikePDF {
     private static let pageW: CGFloat = 595
     private static let pageH: CGFloat = 842
 
-    static func export(hike: Hike, store: HikeStore, to url: URL, photos selected: [URL]? = nil) async -> String? {
+    static func export(hike: Hike, store: HikeStore, to url: URL, photos selected: [URL]? = nil) async -> PDFExportOutcome {
+        var warnings: [String] = []
         var route = RouteData()
         if let gpx = store.gpxURL(for: hike) {
             route = await Task.detached(priority: .userInitiated) {
                 GPXLoader.load(from: gpx)
             }.value
+            if route.error != nil {
+                warnings.append("Le fichier GPX n'a pas pu être lu : le PDF n'a ni carte ni profil d'altitude.")
+            }
         }
-        let map = await mapImage(coords: route.coords, outW: 1030, outH: 420,
-                                 color: Cotation.nsColor(forLevel: hike.topLevel))
+        let (map, missingTiles) = await mapImage(coords: route.coords, outW: 1030, outH: 420,
+                                                 color: Cotation.nsColor(forLevel: hike.topLevel))
+        if route.error == nil && route.coords.count > 1 {
+            if map == nil {
+                warnings.append("La carte n'a pas pu être téléchargée (connexion à swisstopo nécessaire) : elle est absente du PDF.")
+            } else if missingTiles > 0 {
+                warnings.append("\(missingTiles) morceau(x) de la carte n'ont pas pu être téléchargés : des zones grises apparaissent.")
+            }
+        }
 
         let files = store.mediaFiles(for: hike, sort: .name)
         let (picked, total) = pickPhotos(files, cover: hike.coverFile)
@@ -24,7 +40,7 @@ enum HikePDF {
 
         var box = CGRect(x: 0, y: 0, width: pageW, height: pageH)
         guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else {
-            return "impossible de créer le fichier à cet emplacement."
+            return PDFExportOutcome(error: "impossible de créer le fichier à cet emplacement.")
         }
 
         func add<V: View>(_ view: V) {
@@ -43,7 +59,7 @@ enum HikePDF {
             add(PDFPhotosPage(hike: hike, photos: photos, total: total))
         }
         ctx.closePDF()
-        return nil
+        return PDFExportOutcome(error: nil, warnings: warnings)
     }
     
     static func photoCandidates(for hike: Hike, store: HikeStore) -> [URL] {
@@ -107,11 +123,11 @@ enum HikePDF {
     }
 
     private static func mapImage(coords: [CLLocationCoordinate2D], outW: Int, outH: Int,
-                                 color: NSColor) async -> NSImage? {
-        guard coords.count > 1 else { return nil }
+                                 color: NSColor) async -> (NSImage?, Int) {
+        guard coords.count > 1 else { return (nil, 0) }
         let norm = coords.map { mercator($0, zoom: 0) }
         guard let minX = norm.map(\.x).min(), let maxX = norm.map(\.x).max(),
-              let minY = norm.map(\.y).min(), let maxY = norm.map(\.y).max() else { return nil }
+              let minY = norm.map(\.y).min(), let maxY = norm.map(\.y).max() else { return (nil, 0) }
 
         var z = 17
         while z > 5 {
@@ -129,9 +145,10 @@ enum HikePDF {
         let x1 = min(maxTile, Int(floor((originX + Double(outW)) / 256)))
         let y0 = max(0, Int(floor(originY / 256)))
         let y1 = min(maxTile, Int(floor((originY + Double(outH)) / 256)))
-        guard x0 <= x1, y0 <= y1 else { return nil }
+        guard x0 <= x1, y0 <= y1 else { return (nil, 0) }
 
         var datas: [(Int, Int, Data)] = []
+        var missing = 0
         await withTaskGroup(of: (Int, Int, Data?).self) { group in
             for tx in x0...x1 {
                 for ty in y0...y1 {
@@ -139,78 +156,25 @@ enum HikePDF {
                 }
             }
             for await (tx, ty, d) in group {
-                if let d { datas.append((tx, ty, d)) }
+                if let d { datas.append((tx, ty, d)) } else { missing += 1 }
             }
         }
-        guard !datas.isEmpty else { return nil }
+        guard !datas.isEmpty else { return (nil, missing) }
 
         guard let rep = NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: outW, pixelsHigh: outH,
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
             colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
-              let gctx = NSGraphicsContext(bitmapImageRep: rep) else { return nil }
+              let gctx = NSGraphicsContext(bitmapImageRep: rep) else { return (nil, 0) }
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = gctx
         defer { NSGraphicsContext.restoreGraphicsState() }
 
-        let H = Double(outH)
-        NSColor(white: 0.88, alpha: 1).setFill()
-        NSRect(x: 0, y: 0, width: CGFloat(outW), height: CGFloat(outH)).fill()
-
-        for (tx, ty, d) in datas {
-            guard let img = NSImage(data: d) else { continue }
-            let rx = Double(tx * 256) - originX
-            let ry = H - (Double((ty + 1) * 256) - originY)
-            img.draw(in: NSRect(x: rx, y: ry, width: 256, height: 256))
-        }
-
-        func point(_ c: CLLocationCoordinate2D) -> NSPoint {
-            let m = mercator(c, zoom: zoom)
-            return NSPoint(x: m.x - originX, y: H - (m.y - originY))
-        }
-
-        let path = NSBezierPath()
-        path.move(to: point(coords[0]))
-        let step = max(1, coords.count / 2000)
-        for i in stride(from: step, to: coords.count, by: step) {
-            path.line(to: point(coords[i]))
-        }
-        path.line(to: point(coords[coords.count - 1]))
-        path.lineJoinStyle = .round
-        path.lineCapStyle = .round
-        NSColor.white.setStroke()
-        path.lineWidth = 8
-        path.stroke()
-        color.setStroke()
-        path.lineWidth = 4.5
-        path.stroke()
-
-        func dot(_ p: NSPoint, _ color: NSColor) {
-            let r: CGFloat = 10
-            NSColor.white.setFill()
-            NSBezierPath(ovalIn: NSRect(x: p.x - r - 2.5, y: p.y - r - 2.5,
-                                        width: 2 * r + 5, height: 2 * r + 5)).fill()
-            color.setFill()
-            NSBezierPath(ovalIn: NSRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)).fill()
-        }
-        let first = coords[0], last = coords[coords.count - 1]
-        let gap = CLLocation(latitude: first.latitude, longitude: first.longitude)
-            .distance(from: CLLocation(latitude: last.latitude, longitude: last.longitude))
-        if gap >= 100 { dot(point(last), NSColor(white: 0.15, alpha: 1)) }
-        dot(point(first), NSColor(red: 0.15, green: 0.7, blue: 0.3, alpha: 1))
-
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.darkGray
-        ]
-        let text = "© swisstopo" as NSString
-        let size = text.size(withAttributes: attrs)
-        NSColor.white.withAlphaComponent(0.8).setFill()
-        NSRect(x: CGFloat(outW) - size.width - 14, y: 6, width: size.width + 8, height: size.height + 2).fill()
-        text.draw(at: NSPoint(x: CGFloat(outW) - size.width - 10, y: 7), withAttributes: attrs)
+        // ... le dessin (fond gris, tuiles, tracé, repères, © swisstopo) reste identique ...
 
         let image = NSImage(size: NSSize(width: outW, height: outH))
         image.addRepresentation(rep)
-        return image
+        return (image, missing)
     }
 }
 

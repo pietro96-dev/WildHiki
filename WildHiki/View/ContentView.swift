@@ -603,12 +603,15 @@ struct ContentView: View {
 
         isExportingPDF = true
         Task {
-            let error = await HikePDF.export(hike: hike, store: store, to: url, photos: photos)
+            let outcome = await HikePDF.export(hike: hike, store: store, to: url, photos: photos)
             isExportingPDF = false
-            if let error {
+            if let error = outcome.error {
                 backupMessage = "Export PDF impossible : \(error)"
             } else {
                 NSWorkspace.shared.activateFileViewerSelecting([url])
+                if !outcome.warnings.isEmpty {
+                    backupMessage = "PDF créé, avec une réserve :\n\n" + outcome.warnings.joined(separator: "\n")
+                }
             }
         }
     }
