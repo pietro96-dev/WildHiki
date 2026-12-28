@@ -227,7 +227,7 @@ private struct PDFFirstPage: View {
                 Text(hike.name)
                     .font(.system(size: 24, weight: .bold))
                     .fixedSize(horizontal: false, vertical: true)
-                Text("\(hike.date.longText) · \(hike.canton)")
+                Text([hike.date.longText, hike.canton].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
             }
