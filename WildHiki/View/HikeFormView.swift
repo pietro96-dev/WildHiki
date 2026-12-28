@@ -17,6 +17,7 @@ struct HikeFormView: View {
     @State private var dropTargeted = false
     @State private var mediaNotice: String?
     @State private var gpxNotice: String?
+    @State private var originalFolder = ""
 
     private var hours: Binding<Int> {
         Binding(get: { hike.durationMinutes / 60 },
@@ -49,9 +50,15 @@ struct HikeFormView: View {
         .frame(width: 560, height: 720)
         .focusEffectDisabled()
         .task(id: hike.gpxFile) { await loadSuggestion() }
-        .onAppear { refreshMedia() }
-        .onChange(of: hike.photoFolder) { _, _ in refreshMedia() }
-        .onChange(of: hike.name) { _, _ in if hike.photoFolder.isEmpty { refreshMedia() } }
+        .onAppear {
+            originalFolder = hike.photoFolder
+            refreshMedia()
+        }
+        .onChange(of: hike.photoFolder) { _, new in
+            let safe = Hike.safeFolderName(new)
+            if safe != new && new != originalFolder { hike.photoFolder = safe }
+            refreshMedia()
+        }
         .alert("Vérifie avant d'enregistrer", isPresented: $showWarnings) {
             Button("Enregistrer quand même") { save() }
             Button("Corriger", role: .cancel) {}
@@ -317,7 +324,7 @@ struct HikeFormView: View {
                 .formField()
             }
             field("") {
-                Text("Nom du dossier uniquement (pas un chemin). Il est créé dans MesRandos/Medias. Laisse vide pour utiliser le nom proposé.")
+                Text("Nom du dossier uniquement (pas un chemin). Les caractères / et : sont remplacés par un tiret -. Il est créé dans MesRandos/Medias. Laisse vide pour utiliser le nom proposé.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             mediaZone

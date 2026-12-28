@@ -62,7 +62,12 @@ struct Hike: Identifiable, Codable, Hashable {
     var weatherKind: Weather { Weather.guess(from: weather) }
     var weatherIcon: String { weatherKind.icon }
 
+    static func safeFolderName(_ text: String) -> String {
+        text.replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: "-")
+    }
+
     static func suggestedFolder(date: Date, name: String) -> String {
-        "\(date.fileDayText) - \(name)"
+        "\(date.fileDayText) - \(safeFolderName(name))"
     }
 }
