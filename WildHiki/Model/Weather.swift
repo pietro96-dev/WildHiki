@@ -9,16 +9,42 @@ enum Weather {
         ("snowflake", "neige"), ("cloud.fog.fill", "brouillard")
     ]
 
-    /// Devine le temps à partir du texte libre saisi dans la randonnée.
+    private static let negations = [" pas ", " sans ", " aucun", " plus de ", " ni "]
+    private static let separators = CharacterSet(charactersIn: "/,;+()")
+
+    private static func segments(of text: String) -> [String] {
+        var t = text.lowercased()
+            .folding(options: .diacriticInsensitive, locale: .current)
+            .replacingOccurrences(of: "’", with: "'")
+        for word in [" puis ", " et ", " mais ", " avec "] {
+            t = t.replacingOccurrences(of: word, with: "/")
+        }
+        return t.components(separatedBy: separators)
+            .map { " " + $0.trimmingCharacters(in: .whitespaces) }
+    }
+
+    private static func mentions(_ words: [String], in segments: [String]) -> Bool {
+        segments.contains { segment in
+            words.contains { word in
+                guard let range = segment.range(of: word) else { return false }
+                let before = String(segment[..<range.lowerBound])
+                return !negations.contains { before.contains($0) }
+            }
+        }
+    }
+
     static func guess(from text: String) -> Weather {
-        let w = text.lowercased()
-        if w.contains("orage") { return .storm }
-        if w.contains("neige") { return .snow }
-        if w.contains("pluie") { return .rain }
-        if w.contains("brouillard") { return .fog }
-        if w.contains("nuag") && w.contains("soleil") { return .partlyCloudy }
-        if w.contains("nuag") { return .cloudy }
-        if w.contains("soleil") { return .sun }
+        let s = segments(of: text)
+        if mentions(["orage"], in: s) { return .storm }
+        if mentions(["neige", "flocon"], in: s) { return .snow }
+        if mentions(["pluie", "averse", "bruine"], in: s) { return .rain }
+        if mentions(["brouillard", "brume"], in: s) { return .fog }
+        let cloud = mentions(["nuag", "couvert"], in: s)
+        let sun = mentions(["soleil", "ensoleill", "eclaircie", "degage",
+                            "sans nuage", "ciel clair", "beau temps"], in: s)
+        if cloud && sun { return .partlyCloudy }
+        if cloud { return .cloudy }
+        if sun { return .sun }
         return .unknown
     }
 
@@ -31,7 +57,7 @@ enum Weather {
         case .partlyCloudy: return "cloud.sun.fill"
         case .cloudy: return "cloud.fill"
         case .sun: return "sun.max.fill"
-        case .unknown: return "cloud.sun"
+        case .unknown: return "thermometer.medium"
         }
     }
 }
