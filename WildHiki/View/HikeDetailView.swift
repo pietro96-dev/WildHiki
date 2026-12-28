@@ -17,6 +17,7 @@ struct HikeDetailView: View {
     @State private var autoCover: String?
     @State private var reloadTask: Task<Void, Never>?
     @State private var showMapSheet = false
+    @State private var isWide = true
     
     @AppStorage("mapStyle") private var mapStyle: RouteMapStyle = .swisstopo
     @AppStorage("thumbSize") private var thumbSize: Double = 130
@@ -37,16 +38,27 @@ struct HikeDetailView: View {
                     store.update(h)
                 }
 
-                HStack(alignment: .top, spacing: 24) {
-                    infoGrid
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    VStack(spacing: 16) {
+                if isWide {
+                    HStack(alignment: .top, spacing: 24) {
+                        infoGrid
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(spacing: 16) {
+                            mapView
+                                .frame(width: 340, height: 280)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                            remarkBox
+                        }
+                        .frame(width: 340)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 16) {
+                        infoGrid
                         mapView
-                            .frame(width: 340, height: 280)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 280)
                             .clipShape(RoundedRectangle(cornerRadius: 10))
                         remarkBox
                     }
-                    .frame(width: 340)
                 }
 
                 profileSection
@@ -60,6 +72,7 @@ struct HikeDetailView: View {
         .dropDestination(for: URL.self) { urls, _ in
             store.importMedia(urls, into: hike); reload(); return true
         }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 780 } action: { isWide = $0 }
         .onAppear(perform: reload)
         .onChange(of: mediaSort) { reload() }
         .onChange(of: hike) { reload() }
@@ -476,6 +489,8 @@ struct HikeDetailView: View {
                 Text(value.isEmpty ? "—" : value)
                     .font(.system(.callout, design: .monospaced))
                     .textSelection(.enabled)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 Spacer(minLength: 8)
                 if let c = parseCoordinate(value) {
                     Button { openInMaps(c, name: label) } label: { Image(systemName: "map") }
