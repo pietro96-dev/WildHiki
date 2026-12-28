@@ -34,7 +34,7 @@ struct HikeHeroHeader: View {
                 .foregroundStyle(.white)
                 .shadow(radius: 3)
 
-            Text("\(hike.date.longText) · \(hike.canton)")
+            Text([hike.date.longText, hike.canton].filter { !$0.isEmpty }.joined(separator: " · "))
                 .foregroundStyle(.white.opacity(0.9))
                 .shadow(radius: 2)
         }
