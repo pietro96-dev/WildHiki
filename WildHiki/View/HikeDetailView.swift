@@ -403,25 +403,6 @@ struct HikeDetailView: View {
             }
         }
     }
-    
-    private func parseCoordinate(_ text: String) -> CLLocationCoordinate2D? {
-        let cleaned = text
-            .replacingOccurrences(of: "(", with: " ")
-            .replacingOccurrences(of: ")", with: " ")
-            .replacingOccurrences(of: ";", with: " ")
-        var parts = cleaned.split(whereSeparator: \.isWhitespace)
-            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ",")) }
-            .filter { !$0.isEmpty }
-        if parts.count == 1 {
-            parts = parts[0].split(separator: ",").map(String.init)
-        }
-        guard parts.count == 2 else { return nil }
-        let numbers = parts.map { $0.replacingOccurrences(of: ",", with: ".") }
-        guard numbers.allSatisfy({ $0.contains(".") }),
-              let lat = Double(numbers[0]), let lon = Double(numbers[1]),
-              abs(lat) <= 90, abs(lon) <= 180 else { return nil }
-        return CLLocationCoordinate2D(latitude: lat, longitude: lon)
-    }
 
     private func openInMaps(_ c: CLLocationCoordinate2D, name: String) {
         let item = MKMapItem(location: CLLocation(latitude: c.latitude, longitude: c.longitude),
@@ -503,7 +484,7 @@ struct HikeDetailView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Spacer(minLength: 8)
-                if let c = parseCoordinate(value) {
+                if let c = coordinate(from: value) {
                     Button { openInMaps(c, name: label) } label: { Image(systemName: "map") }
                         .buttonStyle(.borderless)
                         .hoverHighlight()

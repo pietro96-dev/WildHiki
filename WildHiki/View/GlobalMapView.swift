@@ -239,16 +239,8 @@ struct GlobalMapSheet: View {
         }
     }
 
-    private static func parseCoord(_ s: String) -> CLLocationCoordinate2D? {
-        let cleaned = s.trimmingCharacters(in: CharacterSet(charactersIn: "() "))
-        let parts = cleaned.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-        guard parts.count == 2, let lat = Double(parts[0]), let lon = Double(parts[1]),
-              abs(lat) <= 90, abs(lon) <= 180 else { return nil }
-        return CLLocationCoordinate2D(latitude: lat, longitude: lon)
-    }
-
     private func start(of h: Hike) -> CLLocationCoordinate2D? {
-        tracks[h.id]?.first ?? Self.parseCoord(h.start)
+        tracks[h.id]?.first ?? coordinate(from: h.start)
     }
 
     private var clusters: [StartCluster] {
