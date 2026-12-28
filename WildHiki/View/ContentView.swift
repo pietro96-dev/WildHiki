@@ -373,7 +373,7 @@ struct ContentView: View {
             }
         }
         .overlay { emptyOverlay }
-        .navigationSplitViewColumnWidth(min: 300, ideal: 340)
+        .navigationSplitViewColumnWidth(340)
         .toolbar {
             ToolbarItem {
                 Button { editing = Hike() } label: {
