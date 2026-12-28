@@ -152,7 +152,7 @@ struct ContentView: View {
                         store.hikes[i] = saved
                     } else {
                         store.hikes.append(saved)
-                        selection = saved.id
+                        select(saved.id)
                     }
                 }
             }
@@ -167,7 +167,7 @@ struct ContentView: View {
                 }
             }
             .sheet(isPresented: $showMap) {
-                GlobalMapSheet { id in selection = id }
+                GlobalMapSheet { id in select(id) }
             }
             .confirmationDialog(
                 "Supprimer cette randonnée ?",
@@ -551,6 +551,18 @@ struct ContentView: View {
     }
 
     // MARK: Actions
+    
+    private func clearFilters() {
+        search = ""
+        statusFilter = .all
+        difficultyFilter = nil
+        cantonFilter = nil
+    }
+
+    private func select(_ id: Hike.ID) {
+        if !filtered.contains(where: { $0.id == id }) { clearFilters() }
+        selection = id
+    }
 
     private func delete(_ hike: Hike, trashFiles: Bool) {
         if selection == hike.id { selection = nil }
