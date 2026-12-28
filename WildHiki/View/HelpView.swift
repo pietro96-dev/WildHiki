@@ -82,10 +82,11 @@ struct HelpView: View {
     private var formPage: some View {
         HelpPage(title: "Créer et modifier", icon: "square.and.pencil") {
             HelpText("Pour modifier une randonnée existante : sélectionne-la puis clique sur **Modifier** (ou ⌘E). Un clic droit sur la liste propose aussi Modifier et Supprimer.")
-            HelpBullet("**Fichier GPX** : il est copié dans MesRandos/GPX. Si les valeurs du GPX diffèrent de ce que tu as saisi, un encadré les affiche avec le bouton **Appliquer**.")
+            HelpBullet("**Fichier GPX** : il est copié dans MesRandos/GPX. Si les valeurs du GPX diffèrent de ce que tu as saisi, un encadré les affiche avec le bouton **Appliquer**. La durée proposée vient des heures du GPX : elle inclut les pauses, donc elle peut être plus longue que ton temps de marche.")
             HelpBullet("**Cotation** : échelle CAS de T1 à T6. Couleurs : jaune pour T1, rouge pour T2 et T3, bleu pour T4 et plus.")
             HelpBullet("**Statut** : *Faite* ou *Prévue*. Une randonnée prévue n'a pas encore de marmottes ni de météo à noter.")
-            HelpBullet("**Départ et arrivée** : coordonnées au format « latitude, longitude ». Elles servent pour la carte globale.")
+            HelpBullet("**Nom de la randonnée** : les caractères « / » et « : » ne peuvent pas figurer dans le nom d'un dossier. L'app les remplace automatiquement et te le signale dans le formulaire.")
+            HelpBullet("**Départ et arrivée** : coordonnées au format « latitude, longitude ». Les parenthèses sont facultatives et tu peux écrire les décimales avec un point ou une virgule (par exemple 46,330880, 7,290696). Elles servent pour la carte globale. Tu peux aussi laisser ces champs vides.")
             HelpBullet("**Distance et dénivelés** : tu peux écrire un point ou une virgule.")
             HelpBullet("**Météo** : écris librement ou clique sur les boutons proposés.")
             HelpBullet("**Marmottes** : dans la carte **Animaux**, choisis *Observées* ou *Non vues*. Ça apparaît sur la fiche et dans le PDF.")
@@ -101,7 +102,7 @@ struct HelpView: View {
 
     private var detailPage: some View {
         HelpPage(title: "La fiche d'une randonnée", icon: "doc.text.image") {
-            HelpBullet("**Infos** : les coordonnées de départ et d'arrivée ont un bouton pour les afficher dans Plans et un bouton pour les copier. Le lien du topo s'ouvre dans ton navigateur et peut aussi être copié.")
+            HelpBullet("**Infos** : les coordonnées de départ et d'arrivée ont un bouton pour les afficher dans Plans et un bouton pour les copier ; si elles sont vides, ces lignes n'apparaissent pas. Le lien du topo s'ouvre dans ton navigateur et peut aussi être copié.")
             HelpBullet("**Carte** : trois styles (Plan, swisstopo, Sentiers). Les boutons à droite agrandissent la carte, la recentrent, affichent ou masquent les repères kilométriques (avec l'heure de passage si le GPX en contient), ouvrent le départ dans Plans ou lancent l'itinéraire à pied jusqu'au départ.")
             HelpBullet("**Grande carte** : le bouton d'agrandissement ouvre une fenêtre avec la carte et le profil d'altitude. Survole le tracé pour voir le kilomètre, l'altitude et l'heure ; le sommet est indiqué sur la carte. Échap ferme la fenêtre.")
             HelpBullet("**Profil d'altitude** : survole le graphique pour voir l'altitude et la position correspondante sur la carte. Le point le plus haut est en rouge et le plus bas en bleu.")
@@ -120,6 +121,7 @@ struct HelpView: View {
             HelpBullet("**Rechercher** (⌘F) cherche dans le nom et le canton.")
             HelpBullet("Le sélecteur **Toutes / Faites / Prévues** filtre par statut.")
             HelpBullet("Le menu **Trier et filtrer** change l'ordre (date, distance, dénivelé, durée, nom) et filtre par difficulté et par canton. L'icône est pleine quand un de ces filtres est actif. **Réinitialiser les filtres** les enlève tous, y compris le statut.")
+            HelpBullet("Quand tu ouvres une randonnée depuis la carte globale ou que tu en crées une, et qu'un filtre ou une recherche la cache, les filtres sont enlevés automatiquement pour qu'elle apparaisse dans la liste.")
             HelpBullet("Le compteur « 12 / 40 » indique combien de randonnées sont affichées sur le total.")
             HelpBullet("**Supprimer** (⌘⌫) demande confirmation et te laisse choisir de garder ou de mettre à la corbeille les photos, vidéos et GPX. Un dossier de photos ou un GPX utilisé aussi par une autre randonnée est toujours conservé.")
         }
@@ -129,7 +131,7 @@ struct HelpView: View {
         HelpPage(title: "Carte et bilan", icon: "map") {
             HelpText("**Carte globale** (icône carte à droite de la recherche)")
             HelpBullet("Elle affiche tous les tracés GPX, colorés selon la cotation. Les randonnées prévues sont en pointillés.")
-            HelpBullet("Chaque point de départ a une épingle. Si plusieurs randonnées partent du même endroit (à moins de 150 m), l'épingle est violette avec leur nombre.")
+            HelpBullet("Chaque point de départ a une épingle. Il vient du GPX ou, à défaut, des coordonnées de la fiche (point ou virgule décimale). Si plusieurs randonnées partent du même endroit (à moins de 150 m), l'épingle est violette avec leur nombre. Les randonnées sans position sont comptées « sans position » en haut de la fenêtre.")
             HelpBullet("Clique sur une épingle : la carte zoome sur les randonnées de ce départ et une carte en liste les détaille. Survole une ligne pour mettre son tracé en évidence, puis clique dessus pour ouvrir sa fiche.")
             HelpBullet("Le menu **Période** filtre par année, le sélecteur **Toutes / Faites / Prévues** filtre par statut, et le bouton cible recentre la carte.")
             HelpBullet("L'icône **i** (ou la touche I) affiche la légende des couleurs et des symboles.")
@@ -145,10 +147,11 @@ struct HelpView: View {
             HelpStep(1, "Si la randonnée a des photos, une fenêtre te laisse choisir celles du PDF : 6 au maximum. Clique sur une photo pour l'ajouter ou la retirer.")
             HelpStep(2, "Dans l'aperçu à gauche, glisse les photos pour changer leur ordre ou leur place. La **croix** retire une photo, **Par défaut** revient à la sélection automatique (couverture en premier) et **Tout retirer** exporte sans photos.")
             HelpStep(3, "Clique sur **Exporter en PDF…**, choisis où l'enregistrer : le fichier s'affiche ensuite dans le Finder.")
-            HelpBullet("**Première page** : chiffres clés, infos (météo, accompagnants, marmottes, départ, arrivée, topo), carte swisstopo avec le tracé, profil d'altitude avec repères d'altitude, et remarque.")
+            HelpBullet("**Première page** : chiffres clés, infos (météo, accompagnants, marmottes, départ et arrivée s'ils sont renseignés, topo), carte swisstopo avec le tracé, profil d'altitude avec repères d'altitude, et remarque.")
             HelpBullet("Une remarque longue passe sur une page dédiée pour ne jamais être coupée.")
             HelpBullet("**Page photos** : les photos choisies, dans l'ordre que tu as défini.")
             HelpBullet("La carte est téléchargée au moment de l'export : une connexion Internet est nécessaire pour qu'elle apparaisse.")
+            HelpBullet("Si la carte n'a pas pu être téléchargée (pas de connexion, GPX illisible, randonnée hors de Suisse), le PDF est quand même créé et une alerte **PDF créé, avec une réserve** t'explique ce qui manque.")
         }
     }
 
