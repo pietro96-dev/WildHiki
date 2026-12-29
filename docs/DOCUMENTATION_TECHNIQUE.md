@@ -243,4 +243,4 @@ flowchart TD
 - **Échecs d'écriture silencieux** : si `randos.json` ne peut pas être écrit, ou si une copie ou une mise à la corbeille échoue (`Store`, visionneuse), l'utilisateur n'est pas prévenu. Prévu avec la mise à jour dédiée à la sauvegarde (1.3.0), qui prévoit aussi de limiter les sauvegardes manuelles.
 - **Fenêtres à taille fixe** (feuilles : formulaire 560 × 720, carte globale 1100 × 680, grande carte 1100 × 780, bilan 700 × 740, choix des photos 860 × 600) : macOS les replace pour qu'elles restent visibles. À revoir plus tard.
 - **Durée GPX** : elle inclut les pauses (voulu, signalé dans le formulaire).
-- **Distribution** : app non notarisée, signature locale (voir [RECETTES.md](RECETTES.md)).
+- **Distribution** : app non notarisée, signature locale (voir [CREER_APP.md](CREER_APP.md)).
