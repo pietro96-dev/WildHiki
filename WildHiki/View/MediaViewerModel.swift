@@ -62,14 +62,13 @@ final class MediaViewerModel {
             let loaded = await Task.detached(priority: .userInitiated) {
                 downsampledImage(at: url, maxPixel: 4096)
             }.value
-            if !Task.isCancelled {
-                if let loaded { cache[url] = loaded }
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    image = loaded
-                    shownURL = url
-                }
-                prefetchNeighbors(around: current)
+            if let loaded { cache[url] = loaded }
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.2)) {
+                image = loaded
+                shownURL = url
             }
+            prefetchNeighbors(around: current)
         }
     }
 
