@@ -486,8 +486,13 @@ struct GlobalMapSheet: View {
             store.gpxURL(for: h).map { (h.id, $0) }
         }
         var out: [UUID: [CLLocationCoordinate2D]] = [:]
-        for (id, url) in items {
-            if let pts = await TrackCache.shared.coords(for: url) { out[id] = pts }
+        await withTaskGroup(of: (UUID, [CLLocationCoordinate2D]?).self) { group in
+            for (id, url) in items {
+                group.addTask { (id, await TrackCache.shared.coords(for: url)) }
+            }
+            for await (id, pts) in group {
+                if let pts { out[id] = pts }
+            }
         }
         tracks = out
         loading = false
