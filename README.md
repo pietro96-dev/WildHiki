@@ -62,15 +62,17 @@ Le dépôt ne contient aucune donnée de randonnée, à part l'exemple de PDF et
 
 ## Documentation
 
-- [Documentation technique](docs/DOCUMENTATION_TECHNIQUE.md) : architecture, modèle de données, fonctionnement des cartes, du PDF et des sauvegardes, recettes pour faire évoluer l'application.
+- [Documentation technique](docs/DOCUMENTATION_TECHNIQUE.md) : architecture, modèle de données, fonctionnement des cartes, du PDF et des sauvegardes, règles à ne pas casser.
+- [Recettes](docs/RECETTES.md) : faire évoluer l'application, conventions Git, publier une version, liste de contrôle.
 - [Créer et installer l'application](docs/CREER_APP.md) : compilation, emballage et installation.
+- [Historique des versions](docs/CHANGELOG.md) : ce qui change à chaque version.
 
 ## Structure du projet
 
 ```
 WildHiki/
 ├── Model/ Modèle Hike, cotation CAS, lecture GPX
-├── Data/ Store, cache des tracés, génération du PDF
+├── Data/ Store, cache des tracés, génération du PDF, chargement des images et métadonnées
 └── View/ Vues SwiftUI (liste, fiche, formulaire, cartes, visionneuse, bilan, aide)
     └── Components/ Composants réutilisables (survols, tuiles, indicateurs, champs)
 ```
@@ -83,16 +85,17 @@ Débutant en Swift, j'ai choisi de me faire aider par l'assistant d'intelligence
 
 - Générer une partie du code Swift et SwiftUI, et proposer des corrections
 - Relire le code fichier par fichier et l'expliquer, pour m'aider à comprendre ce que j'intègre
-- Aider à rédiger la documentation (documentation technique, guide de création de l'application, changelog)
-- Me conseiller pour résoudre des problèmes précis avec Git et Xcode (bogues, erreurs de signature, problèmes de commit)
+- Aider à rédiger la documentation (documentation technique, recettes, guide de création de l'application, changelog)
+- Me conseiller pour résoudre des problèmes précis avec Git et Xcode (bugs, erreurs de signature, problèmes de commit)
 
 **Ce que j'ai fait**
 
-- Définir les besoins et les fonctions de l'application
-- Relire chaque proposition, la compiler et la tester moi-même avant de l'adopter
+- Définir les besoins, les fonctions et les priorités : ce qui entre dans une version, ce qui est repoussé, et ce qui est un comportement voulu plutôt qu'un bug
+- Tester chaque proposition moi-même dans Xcode avant de l'adopter, et signaler ce que je constate à l'usage : bogues (canton vide, nom de randonnée contenant « / », coordonnées avec virgule), fenêtre qui se déplace, message coupé, correctif sans effet. Plusieurs propositions de l'assistant ont été corrigées ou abandonnées à la suite de mes tests
 - Décider de toutes les modifications : rien n'est intégré au projet sans mon accord
-- Structurer les fichiers du projet
-- Gérer le dépôt (commits, versions, publication)
+- Impose mes règles de travail (un bug à la fois, certains fichiers intouchables, pas d'élargissement du périmètre d'une version)
+- Structurer les fichiers du projet et sa documentation
+- Gérer le dépôt : branches `main` et `develop`, commits au format conventionnel, changelog généré, tags, compilation et publication des versions sur GitHub
 - Apporter des corrections mineures au code
 - Mettre en place l'environnement de travail (GitHub, Xcode)
 
