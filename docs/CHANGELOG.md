@@ -1,3 +1,14 @@
+## [1.2.2] - 2026-12-29
+
+### Bugs corrigés
+
+- Visionneuse : le temps de pose et les dimensions des photos s'affichent correctement dans les informations.
+
+### Modifié
+
+- Carte : la carte globale s'ouvre plus vite, car les fichiers GPX sont lus en parallèle.
+- Visionneuse : une photo déjà chargée reste en mémoire même si on change de média avant la fin du chargement.
+
 ## [1.2.1] - 2026-12-28
 
 ### Bugs corrigés
