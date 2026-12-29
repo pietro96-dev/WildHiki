@@ -30,7 +30,9 @@ nonisolated func readMetadata(for url: URL, isVideo: Bool) async -> [InfoRow] {
         }
     } else if let src = CGImageSourceCreateWithURL(url as CFURL, nil),
               let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any] {
-        if let w = p[kCGImagePropertyPixelWidth] as? Int, let h = p[kCGImagePropertyPixelHeight] as? Int {
+        if let w0 = p[kCGImagePropertyPixelWidth] as? Int, let h0 = p[kCGImagePropertyPixelHeight] as? Int {
+            let orientation = p[kCGImagePropertyOrientation] as? Int ?? 1
+            let (w, h) = (5...8).contains(orientation) ? (h0, w0) : (w0, h0)
             rows.append(InfoRow(label: "Dimensions", value: "\(w) × \(h) px"))
         }
         let tiff = p[kCGImagePropertyTIFFDictionary] as? [CFString: Any] ?? [:]
@@ -51,7 +53,7 @@ nonisolated func readMetadata(for url: URL, isVideo: Bool) async -> [InfoRow] {
             settings.append("ƒ/\(String(format: "%.1f", f))")
         }
         if let t = exif[kCGImagePropertyExifExposureTime] as? Double, t > 0 {
-            settings.append(t < 1 ? "1/\(Int((1 / t).rounded())) s" : "\(t) s")
+            settings.append(t <= 0.5 ? "1/\(Int((1 / t).rounded())) s" : String(format: "%g s", t))
         }
         if let iso = (exif[kCGImagePropertyExifISOSpeedRatings] as? [Int])?.first {
             settings.append("ISO \(iso)")
