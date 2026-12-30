@@ -153,10 +153,8 @@ final class HikeStore: ObservableObject {
         guard let data = try? Data(contentsOf: s.url), let h = Self.decode(data) else {
             return "Cette sauvegarde est illisible."
         }
-        let fm = FileManager.default
-        if fm.fileExists(atPath: dataURL.path) {
-            let copy = root.appendingPathComponent("randos.avant-restauration-\(Date().fileStampText).json")
-            try? fm.copyItem(at: dataURL, to: copy)
+        guard backupCurrentFile(prefix: "randos.avant-restauration") else {
+            return "Opération annulée : impossible de garder une copie de l'état actuel. Rien n'a été modifié."
         }
         savingBlocked = false
         hikes = h
@@ -254,9 +252,8 @@ final class HikeStore: ObservableObject {
         let fm = FileManager.default
         defer { try? fm.removeItem(at: plan.tempDir) }
 
-        if fm.fileExists(atPath: dataURL.path) {
-            let copy = root.appendingPathComponent("randos.avant-restauration-\(Date().fileStampText).json")
-            try? fm.copyItem(at: dataURL, to: copy)
+        guard backupCurrentFile(prefix: "randos.avant-restauration") else {
+            return "Opération annulée : impossible de garder une copie de l'état actuel. Rien n'a été modifié."
         }
 
         let addedMedia = mergeFolder(plan.contentRoot.appendingPathComponent("Medias"), into: mediaRoot)
@@ -308,23 +305,32 @@ final class HikeStore: ObservableObject {
         return nil
     }
 
-    private func keepCorruptedCopy() {
+    private func backupCurrentFile(prefix: String) -> Bool {
         let fm = FileManager.default
-        guard fm.fileExists(atPath: dataURL.path) else { return }
-        let copy = root.appendingPathComponent("randos.corrompu-\(Date().fileStampText).json")
-        try? fm.copyItem(at: dataURL, to: copy)
+        guard fm.fileExists(atPath: dataURL.path) else { return true }
+        let copy = root.appendingPathComponent("\(prefix)-\(Date().fileStampText).json")
+        do {
+            try fm.copyItem(at: dataURL, to: copy)
+            return true
+        } catch {
+            return false
+        }
     }
 
     func restoreLatestSnapshot() -> String {
         guard let snap = latestValidSnapshot() else { return "Aucune sauvegarde valide trouvée." }
-        keepCorruptedCopy()
+        guard backupCurrentFile(prefix: "randos.corrompu") else {
+            return "Opération annulée : impossible de garder une copie du fichier abîmé. Rien n'a été modifié."
+        }
         savingBlocked = false
         hikes = snap.hikes
         return "Sauvegarde du \(snap.date) restaurée : \(snap.hikes.count) randonnée(s). Le fichier abîmé a été gardé (randos.corrompu-….json)."
     }
 
     func reconstructFromFiles() async -> String {
-        keepCorruptedCopy()
+        guard backupCurrentFile(prefix: "randos.corrompu") else {
+            return "Opération annulée : impossible de garder une copie du fichier abîmé. Rien n'a été modifié."
+        }
         let gpxDir = gpxRoot
         var remaining = await Task.detached(priority: .userInitiated) {
             Self.scanGPX(in: gpxDir)
