@@ -50,16 +50,21 @@ final class HikeStore: ObservableObject {
     @Published private(set) var savingBlocked = false
     @Published private(set) var snapshots: [SnapshotInfo] = []
 
+    let root: URL
+    
     // Nom historique conservé volontairement : changer ce nom ferait perdre l'accès aux données existantes.
-    let root: URL = FileManager.default
-        .urls(for: .documentDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("MesRandos")
+    nonisolated static var defaultRoot: URL {
+            FileManager.default
+                .urls(for: .documentDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("MesRandos")
+    }
     var mediaRoot: URL { root.appendingPathComponent("Medias") }
     var gpxRoot: URL { root.appendingPathComponent("GPX") }
     var snapshotRoot: URL { root.appendingPathComponent("Sauvegardes") }
     private var dataURL: URL { root.appendingPathComponent("randos.json") }
 
-    init() {
+    init(root: URL = HikeStore.defaultRoot) {
+        self.root = root
         let fm = FileManager.default
         for dir in [mediaRoot, gpxRoot, snapshotRoot] {
             try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
