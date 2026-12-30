@@ -175,6 +175,12 @@ final class HikeStore: ObservableObject {
         guard fm.isWritableFile(atPath: url.deletingLastPathComponent().path) else { return false }
         return !isDir.boolValue || fm.isWritableFile(atPath: url.path)
     }
+    
+    func checkTrashable(_ urls: [URL]) -> Bool {
+        guard let blocked = urls.first(where: { !canTrash($0) }) else { return true }
+        errorMessage = "« \(blocked.lastPathComponent) » ne peut pas être mis à la corbeille : le dossier n'est pas accessible en écriture."
+        return false
+    }
 
     private func putBack(_ moved: [(original: URL, trashed: URL)]) {
         var stuck: [String] = []
@@ -628,14 +634,33 @@ final class HikeStore: ObservableObject {
         }
 
         let dest = folder(for: hike)
-        try? fm.createDirectory(at: dest, withIntermediateDirectories: true)
+        do {
+            try fm.createDirectory(at: dest, withIntermediateDirectories: true)
+        } catch {
+            errorMessage = "Le dossier « \(dest.lastPathComponent) » n'a pas pu être créé : \(error.localizedDescription)\n\nRien n'a été copié."
+            return []
+        }
+        guard fm.isWritableFile(atPath: dest.path) else {
+            errorMessage = "Le dossier « \(dest.lastPathComponent) » n'est pas accessible en écriture. Rien n'a été copié."
+            return []
+        }
+
         var copied: [URL] = []
+        var failed: [String] = []
         for url in files {
             let ext = url.pathExtension.lowercased()
             guard imageExtensions.contains(ext) || videoExtensions.contains(ext) else { continue }
             if url.deletingLastPathComponent().standardizedFileURL == dest.standardizedFileURL { continue }
             let target = uniqueURL(for: url.lastPathComponent, in: dest)
-            if (try? fm.copyItem(at: url, to: target)) != nil { copied.append(target) }
+            do {
+                try fm.copyItem(at: url, to: target)
+                copied.append(target)
+            } catch {
+                failed.append(url.lastPathComponent)
+            }
+        }
+        if !failed.isEmpty {
+            errorMessage = "Ces fichiers n'ont pas pu être copiés : \(failed.joined(separator: ", ")). Il peut manquer de la place sur le disque."
         }
         return copied
     }
@@ -701,8 +726,17 @@ final class HikeStore: ObservableObject {
         if fm.fileExists(atPath: same.path), fm.contentsEqual(atPath: same.path, andPath: url.path) {
             return same.lastPathComponent
         }
+        guard fm.isWritableFile(atPath: gpxRoot.path) else {
+            errorMessage = "Le dossier GPX n'est pas accessible en écriture : le fichier n'a pas été copié."
+            return nil
+        }
         let target = uniqueURL(for: url.lastPathComponent, in: gpxRoot)
-        do { try fm.copyItem(at: url, to: target) } catch { return nil }
+        do {
+            try fm.copyItem(at: url, to: target)
+        } catch {
+            errorMessage = "Le fichier GPX n'a pas pu être copié : \(error.localizedDescription)"
+            return nil
+        }
         return target.lastPathComponent
     }
 

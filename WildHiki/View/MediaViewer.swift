@@ -273,21 +273,24 @@ struct MediaViewer: View {
     // MARK: Suppression
 
     private func deleteCurrent() {
-        guard let file = url, !store.isReadOnly else { return }
+        guard let file = url else { return }
         let old = index
-        do {
-            let newIndex = try model.trashItem(at: current)
-            index = newIndex
-            if let newIndex, old == newIndex {
-                model.load(at: newIndex)
-                model.loadInfo(at: newIndex)
-            }
-        } catch {
-            let message = "« \(file.lastPathComponent) » n'a pas pu être mis à la corbeille : \(error.localizedDescription)"
+        model.player?.pause()
+        guard store.removeMedia(file) else {
+            if isVideo { model.togglePlayback() }
+            let message = store.errorMessage
+            store.errorMessage = nil
             Task {
                 try? await Task.sleep(for: .milliseconds(400))
                 trashError = message
             }
+            return
+        }
+        let newIndex = model.remove(at: current)
+        index = newIndex
+        if let newIndex, old == newIndex {
+            model.load(at: newIndex)
+            model.loadInfo(at: newIndex)
         }
     }
 }

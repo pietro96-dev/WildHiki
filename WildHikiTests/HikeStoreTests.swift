@@ -467,4 +467,64 @@ struct HikeStoreTests {
         #expect(store.canModify() == false)
         #expect(store.canRestore())
     }
+    
+    @Test func unImportDeMediasEstRefuseSiLeDossierNEstPasInscriptible() throws {
+        let root = makeRoot()
+        let other = makeRoot()
+        let store = HikeStore(root: root)
+        var h = hike("Test")
+        h.photoFolder = "Test"
+        let dest = store.folder(for: h)
+        try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dest.path)
+            try? FileManager.default.removeItem(at: root)
+            try? FileManager.default.removeItem(at: other)
+        }
+        let photo = other.appendingPathComponent("photo.jpg")
+        try "1".write(to: photo, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: dest.path)
+
+        #expect(store.importMedia([photo], into: h).isEmpty)
+        #expect(names(in: dest).isEmpty)
+        #expect(store.errorMessage != nil)
+    }
+
+    @Test func unImportDeGPXEstRefuseSiLeDossierNEstPasInscriptible() throws {
+        let root = makeRoot()
+        let other = makeRoot()
+        let store = HikeStore(root: root)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: store.gpxRoot.path)
+            try? FileManager.default.removeItem(at: root)
+            try? FileManager.default.removeItem(at: other)
+        }
+        let gpx = other.appendingPathComponent("trace.gpx")
+        try "a".write(to: gpx, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: store.gpxRoot.path)
+
+        #expect(store.importGPX(gpx) == nil)
+        #expect(names(in: store.gpxRoot).isEmpty)
+        #expect(store.errorMessage != nil)
+    }
+
+    @Test func laCorbeilleEstRefuseeSiLeDossierNEstPasInscriptible() throws {
+        let root = makeRoot()
+        let store = HikeStore(root: root)
+        var h = hike("Test")
+        h.photoFolder = "Test"
+        let folder = store.folder(for: h)
+        let photo = folder.appendingPathComponent("photo.jpg")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "1".write(to: photo, atomically: true, encoding: .utf8)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+
+        #expect(store.checkTrashable([photo]) == false)
+        #expect(store.removeMedia(photo) == false)
+        #expect(FileManager.default.fileExists(atPath: photo.path))
+    }
 }

@@ -512,18 +512,22 @@ struct HikeFormView: View {
         if hike.photoFolder.isEmpty {
             hike.photoFolder = Hike.suggestedFolder(date: hike.date, name: hike.name)
         }
-        guard !store.isReadOnly, onSave(hike) else {
-            let message = store.errorMessage
-                ?? "Les données ne sont pas chargées : l'enregistrement est impossible."
-            store.errorMessage = nil
-            Task {
-                try? await Task.sleep(for: .milliseconds(400))
-                saveError = message
-            }
+        guard !store.isReadOnly, store.checkTrashable(toTrash), onSave(hike) else {
+            reportSaveError()
             return
         }
         for url in toTrash { store.removeMedia(url) }
         dismiss()
+    }
+
+    private func reportSaveError() {
+        let message = store.errorMessage
+            ?? "Les données ne sont pas chargées : l'enregistrement est impossible."
+        store.errorMessage = nil
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            saveError = message
+        }
     }
 
     private var companionSuggestions: [String] {
@@ -558,7 +562,12 @@ struct HikeFormView: View {
         }
         let copied = store.importMedia(urls, into: hike)
         addedURLs += copied
-        mediaNotice = copied.isEmpty ? "Aucune photo ou vidéo n'a été ajoutée." : nil
+        if let message = store.errorMessage {
+            mediaNotice = message
+            store.errorMessage = nil
+        } else {
+            mediaNotice = copied.isEmpty ? "Aucune photo ou vidéo n'a été ajoutée." : nil
+        }
         refreshMedia()
     }
 
@@ -650,7 +659,8 @@ struct HikeFormView: View {
                 hike.gpxFile = name
                 gpxNotice = nil
             } else {
-                gpxNotice = "Impossible de copier ce fichier GPX."
+                gpxNotice = store.errorMessage ?? "Impossible de copier ce fichier GPX."
+                store.errorMessage = nil
             }
         }
     }
