@@ -373,4 +373,38 @@ struct HikeStoreTests {
         #expect(store.errorMessage == nil)
         #expect(store.writeFailed == false)
     }
+    
+    @Test func lesImportsEtLaCorbeilleSontRefusesQuandLesDonneesNeSontPasChargees() throws {
+        let root = makeRoot()
+        let other = makeRoot()
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            try? FileManager.default.removeItem(at: other)
+        }
+        try "xx".write(to: root.appendingPathComponent("randos.json"), atomically: true, encoding: .utf8)
+        let store = HikeStore(root: root)
+        var h = hike("Test")
+        h.photoFolder = "Test"
+        let photo = other.appendingPathComponent("photo.jpg")
+        let gpx = other.appendingPathComponent("trace.gpx")
+        try "1".write(to: photo, atomically: true, encoding: .utf8)
+        try "a".write(to: gpx, atomically: true, encoding: .utf8)
+
+        #expect(store.importMedia([photo], into: h).isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: store.folder(for: h).path))
+        #expect(store.importGPX(gpx) == nil)
+        #expect(store.removeMedia(photo) == false)
+        #expect(FileManager.default.fileExists(atPath: photo.path))
+        #expect(store.errorMessage != nil)
+    }
+
+    @Test func unFichierIllisibleRefuseLesModificationsMaisPermetLaReparation() throws {
+        let root = makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try "xx".write(to: root.appendingPathComponent("randos.json"), atomically: true, encoding: .utf8)
+        let store = HikeStore(root: root)
+
+        #expect(store.canModify() == false)
+        #expect(store.canRestore())
+    }
 }

@@ -126,10 +126,10 @@ final class HikeStore: ObservableObject {
     private static let notSavedMessage = "Opération annulée : les données n'ont pas pu être enregistrées. Rien n'a été modifié."
 
     private var readOnlyMessage: String {
-        if savingBlocked {
-            return "Les données n'ont pas été chargées : cette modification est refusée tant que le fichier randos.json n'est pas réparé."
+        if writeFailed {
+            return "L'enregistrement est bloqué : cette modification est refusée. Il faut libérer de la place ou vérifier que le dossier MesRandos est accessible, puis réessayer."
         }
-        return "L'enregistrement est bloqué : cette modification est refusée. Il faut libérer de la place ou vérifier que le dossier MesRandos est accessible, puis réessayer."
+        return "Les données n'ont pas été chargées : cette modification est refusée tant que le fichier randos.json n'est pas réparé."
     }
 
     private func applyWithoutSaving(_ list: [Hike]) {
@@ -154,6 +154,18 @@ final class HikeStore: ObservableObject {
         guard writeFailed else { return }
         writeFailed = false
         save()
+    }
+    
+    func canModify() -> Bool {
+        guard isReadOnly else { return true }
+        errorMessage = readOnlyMessage
+        return false
+    }
+
+    func canRestore() -> Bool {
+        guard writeFailed else { return true }
+        errorMessage = readOnlyMessage
+        return false
     }
 
     private func dailySnapshot() {
@@ -552,6 +564,7 @@ final class HikeStore: ObservableObject {
 
     @discardableResult
     func importMedia(_ urls: [URL], into hike: Hike) -> [URL] {
+        guard canModify() else { return [] }
         let fm = FileManager.default
         var files: [URL] = []
         for url in urls {
@@ -591,8 +604,10 @@ final class HikeStore: ObservableObject {
         return target
     }
     
-    func removeMedia(_ url: URL) {
-        try? FileManager.default.trashItem(at: url, resultingItemURL: nil)
+    @discardableResult
+    func removeMedia(_ url: URL) -> Bool {
+        guard canModify() else { return false }
+        return (try? FileManager.default.trashItem(at: url, resultingItemURL: nil)) != nil
     }
 
     nonisolated static func captureDate(of url: URL) -> Date {
@@ -617,6 +632,7 @@ final class HikeStore: ObservableObject {
     }
 
     func importGPX(_ url: URL) -> String? {
+        guard canModify() else { return nil }
         let fm = FileManager.default
         if url.deletingLastPathComponent().standardizedFileURL == gpxRoot.standardizedFileURL {
             return url.lastPathComponent
