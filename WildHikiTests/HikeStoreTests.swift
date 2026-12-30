@@ -236,4 +236,29 @@ struct HikeStoreTests {
 
         #expect(names(in: store.folder(for: h)) == ["photo 2.jpg", "photo.jpg"])
     }
+    
+    // MARK: Échecs d'écriture
+
+    @Test func unEchecDEcritureEstSignale() throws {
+        let root = makeRoot()
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let store = HikeStore(root: root)
+        #expect(store.errorMessage == nil)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
+
+        store.hikes.append(hike("A"))
+
+        #expect(store.errorMessage != nil)
+    }
+
+    @Test func uneEcritureReussieNeSignaleRien() {
+        let root = makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = HikeStore(root: root)
+        store.hikes.append(hike("A"))
+        #expect(store.errorMessage == nil)
+    }
 }

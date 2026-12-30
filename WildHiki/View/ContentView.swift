@@ -190,6 +190,11 @@ struct ContentView: View {
             } message: {
                 Text(backupMessage ?? "")
             }
+            .alert("Enregistrement impossible", isPresented: storeErrorBinding) {
+                Button("OK") {}
+            } message: {
+                Text(store.errorMessage ?? "")
+            }
             .confirmationDialog(
                 "Restaurer cette sauvegarde ?",
                 isPresented: restoreBinding,
@@ -270,6 +275,10 @@ struct ContentView: View {
     
     private var recoveryBinding: Binding<Bool> {
         Binding(get: { store.recovery != nil }, set: { if !$0 { store.recovery = nil } })
+    }
+    
+    private var storeErrorBinding: Binding<Bool> {
+        Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })
     }
 
     private func recoveryText(_ issue: RecoveryIssue) -> String {

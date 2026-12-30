@@ -45,7 +45,7 @@ struct RestoreError: LocalizedError {
 @MainActor
 final class HikeStore: ObservableObject {
     @Published var hikes: [Hike] = [] { didSet { save() } }
-    
+    @Published var errorMessage: String?
     @Published var recovery: RecoveryIssue?
     @Published private(set) var savingBlocked = false
     @Published private(set) var snapshots: [SnapshotInfo] = []
@@ -98,7 +98,12 @@ final class HikeStore: ObservableObject {
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .iso8601
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
-        if let data = try? enc.encode(hikes) { try? data.write(to: dataURL, options: .atomic) }
+        do {
+            let data = try enc.encode(hikes)
+            try data.write(to: dataURL, options: .atomic)
+        } catch {
+            errorMessage = "Tes randonnées n'ont pas pu être enregistrées : \(error.localizedDescription)\n\nTes dernières modifications ne sont pas sauvegardées. Vérifie qu'il reste de la place sur le disque et que le dossier MesRandos est accessible."
+        }
     }
 
     private func dailySnapshot() {
