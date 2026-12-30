@@ -158,12 +158,12 @@ struct HelpView: View {
     private var backupPage: some View {
         HelpPage(title: "Sauvegardes et données", icon: "externaldrive") {
             HelpText("Tes données sont dans **Documents/MesRandos** : le fichier randos.json (la liste), et les dossiers Medias, GPX et Sauvegardes. L'icône disque au-dessus de la liste ouvre le menu des sauvegardes.")
-            HelpBullet("**Sauvegarde automatique** : une copie de randos.json est faite chaque jour à l'ouverture. Les 7 plus récentes sont gardées.")
-            HelpBullet("**Créer une sauvegarde maintenant** : copie la liste des randonnées (sans les photos, vidéos et GPX).")
-            HelpBullet("**Exporter une sauvegarde complète (zip)** : tout est inclus. Fais-le de temps en temps et garde le zip ailleurs que sur ton Mac.")
-            HelpBullet("**Restaurer** : depuis une sauvegarde de la liste ou depuis un zip. L'état d'avant est toujours gardé dans un fichier à part, et aucun fichier existant n'est écrasé.")
+            HelpBullet("**Copie automatique** : une copie de randos.json est faite chaque jour à l'ouverture. Les 7 plus récentes sont gardées. Si la copie ne peut pas être créée, l'app te le signale.")
+            HelpBullet("**Exporter une sauvegarde complète (zip)** : c'est la sauvegarde manuelle. Elle contient tout : la liste, les photos, les vidéos et les GPX. Tu choisis où l'enregistrer et l'app ne la supprime jamais. Fais-le de temps en temps et garde le zip ailleurs que sur ton Mac.")
+            HelpBullet("**Restaurer** : depuis une copie automatique (seule la liste est remplacée) ou depuis un zip (la liste est remplacée, et les photos, vidéos et GPX manquants sont ajoutés). L'état d'avant est toujours gardé dans un fichier à part, et aucun fichier existant n'est écrasé.")
             HelpBullet("Si randos.json est illisible, l'app ne l'écrase pas et te propose de restaurer la dernière sauvegarde valide ou de reconstituer la liste depuis tes GPX et tes dossiers de médias.")
             HelpBullet("Tant que les données n'ont pas pu être chargées, une bannière orange **Données non chargées** s'affiche au-dessus de la liste : rien n'est enregistré, et le bouton **Réparer…** rouvre les options de récupération.")
+            HelpBullet("Si l'enregistrement devient impossible (disque plein, dossier inaccessible), une bannière orange **Enregistrement impossible** s'affiche. Les modifications, les imports de photos et de GPX et les suppressions sont refusés, pour que l'app ne montre jamais autre chose que ce qui est enregistré. Tu peux continuer à consulter tes randonnées et à exporter un PDF ou un zip. Une fois le problème réglé, le bouton **Réessayer** lève le blocage.")
         }
     }
 
@@ -173,7 +173,7 @@ struct HelpView: View {
                 ShortcutRow(keys: "⌘N", label: "Nouvelle randonnée")
                 ShortcutRow(keys: "⌘F", label: "Rechercher")
                 ShortcutRow(keys: "⌘E", label: "Modifier la randonnée sélectionnée")
-                ShortcutRow(keys: "⌘⌫", label: "Supprimer la randonnée sélectionnée (avec confirmation)")
+                ShortcutRow(keys: "⌘⌫", label: "Supprimer la randonnée sélectionnée (avec confirmation). Si la mise à la corbeille est impossible, la randonnée n'est pas supprimée et l'app t'explique pourquoi.")
                 ShortcutRow(keys: "↑ ↓", label: "Passer à la randonnée précédente ou suivante (liste active)")
                 ShortcutRow(keys: "⌘?", label: "Ouvrir cette aide")
                 Divider().padding(.vertical, 4)
