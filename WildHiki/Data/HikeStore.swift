@@ -328,21 +328,26 @@ final class HikeStore: ObservableObject {
 
         if let failure = replaceKeepingCopy(plan.hikes, prefix: "randos.avant-restauration") { return failure }
 
-        let addedMedia = mergeFolder(plan.contentRoot.appendingPathComponent("Medias"), into: mediaRoot)
-        let addedGPX = mergeFolder(plan.contentRoot.appendingPathComponent("GPX"), into: gpxRoot)
+        var failed = 0
+        let addedMedia = mergeFolder(plan.contentRoot.appendingPathComponent("Medias"), into: mediaRoot, failed: &failed)
+        let addedGPX = mergeFolder(plan.contentRoot.appendingPathComponent("GPX"), into: gpxRoot, failed: &failed)
 
         refreshSnapshots()
 
-        return """
+        var message = """
         Restauration terminée : \(plan.hikes.count) randonnée(s) rechargée(s).
 
         Fichiers ajoutés depuis le zip : \(addedMedia) photo(s)/vidéo(s) et \(addedGPX) GPX manquants. Les fichiers déjà présents n'ont pas été touchés.
 
         L'ancienne liste est gardée dans randos.avant-restauration-….json (dossier MesRandos).
         """
+        if failed > 0 {
+            message += "\n\n\(failed) fichier(s) n'ont pas pu être ajoutés (place insuffisante ?). Refais la restauration depuis le même zip pour compléter."
+        }
+        return message
     }
 
-    private func mergeFolder(_ src: URL, into dst: URL) -> Int {
+    private func mergeFolder(_ src: URL, into dst: URL, failed: inout Int) -> Int {
         let fm = FileManager.default
         guard fm.fileExists(atPath: src.path) else { return 0 }
         try? fm.createDirectory(at: dst, withIntermediateDirectories: true)
@@ -351,11 +356,15 @@ final class HikeStore: ObservableObject {
                                                  options: [.skipsHiddenFiles])) ?? []
         for item in items {
             let target = dst.appendingPathComponent(item.lastPathComponent)
-            let isDir = (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
-            if isDir {
-                added += mergeFolder(item, into: target)
+            if (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+                added += mergeFolder(item, into: target, failed: &failed)
             } else if !fm.fileExists(atPath: target.path) {
-                if (try? fm.copyItem(at: item, to: target)) != nil { added += 1 }
+                do {
+                    try fm.moveItem(at: item, to: target)
+                    added += 1
+                } catch {
+                    failed += 1
+                }
             }
         }
         return added
