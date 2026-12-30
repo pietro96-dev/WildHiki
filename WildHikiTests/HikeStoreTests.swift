@@ -1,0 +1,218 @@
+import Testing
+import Foundation
+@testable import WildHiki
+
+
+//Attention : aucun test sur la suppression de fichiers. Tester en tant qu'utilisateur
+@MainActor
+struct HikeStoreTests {
+
+    // MARK: Préparation
+
+    private func makeRoot() -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("WildHikiTests-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    private func names(in dir: URL) -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).sorted()
+    }
+
+    private func hike(_ name: String) -> Hike {
+        var h = Hike()
+        h.name = name
+        return h
+    }
+
+    // MARK: Enregistrement et lecture
+
+    @Test func sansFichierLaListeEstVideEtLEcritureEstActive() {
+        let root = makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = HikeStore(root: root)
+        #expect(store.hikes.isEmpty)
+        #expect(store.savingBlocked == false)
+        #expect(store.recovery == nil)
+    }
+
+    @Test func uneRandonneeAjouteeEstRelueAuLancementSuivant() {
+        let root = makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = HikeStore(root: root)
+        first.hikes.append(hike("Col du Sanetsch"))
+        let second = HikeStore(root: root)
+        #expect(second.hikes.map(\.name) == ["Col du Sanetsch"])
+    }
+
+    @Test func unFichierIllisibleBloqueLEcritureEtEstConserve() throws {
+        let root = makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("randos.json")
+        try "ceci n'est pas du json".write(to: file, atomically: true, encoding: .utf8)
+
+        let store = HikeStore(root: root)
+        #expect(store.savingBlocked)
+        #expect(store.recovery != nil)
+
+        store.hikes.append(hike("Ne doit pas être écrite"))
+        #expect(try String(contentsOf: file, encoding: .utf8) == "ceci n'est pas du json")
+    }
+
+    // MARK: Copies de sécurité
+
+    @Test func uneCopieQuotidienneEstCreeeAuLancement() {
+        let root = makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        HikeStore(root: root).hikes.append(hike("A"))
+        let store = HikeStore(root: root)
+        #expect(store.snapshots.count == 1)
+        #expect(store.snapshots.first?.label.hasSuffix("(auto)") == true)
+    }
+
+    @Test func seulesLesQuatorzeCopiesQuotidiennesLesPlusRecentesSontGardees() throws {
+        let root = makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let snaps = root.appendingPathComponent("Sauvegardes", isDirectory: true)
+        try FileManager.default.createDirectory(at: snaps, withIntermediateDirectories: true)
+        try "[]".write(to: root.appendingPathComponent("randos.json"), atomically: true, encoding: .utf8)
+        for day in 1...20 {
+            let name = String(format: "randos-2020-01-%02d.json", day)
+            try "[]".write(to: snaps.appendingPathComponent(name), atomically: true, encoding: .utf8)
+        }
+
+        _ = HikeStore(root: root)
+
+        let left = names(in: snaps)
+        #expect(left.count == 14)
+        #expect(!left.contains("randos-2020-01-01.json"))
+        #expect(left.contains("randos-2020-01-20.json"))
+    }
+
+    @Test func uneCopieManuelleNEstJamaisSupprimeeParLeMenage() throws {
+        let root = makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let snaps = root.appendingPathComponent("Sauvegardes", isDirectory: true)
+        try FileManager.default.createDirectory(at: snaps, withIntermediateDirectories: true)
+        try "[]".write(to: root.appendingPathComponent("randos.json"), atomically: true, encoding: .utf8)
+        try "[]".write(to: snaps.appendingPathComponent("randos-2020-01-01-101010.json"),
+                       atomically: true, encoding: .utf8)
+        for day in 1...20 {
+            let name = String(format: "randos-2020-02-%02d.json", day)
+            try "[]".write(to: snaps.appendingPathComponent(name), atomically: true, encoding: .utf8)
+        }
+
+        _ = HikeStore(root: root)
+
+        #expect(names(in: snaps).contains("randos-2020-01-01-101010.json"))
+    }
+
+    @Test func laSauvegardeManuelleCreeUneCopie() {
+        let root = makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = HikeStore(root: root)
+        store.hikes.append(hike("A"))
+        let message = store.snapshotNow()
+        #expect(message.hasPrefix("Sauvegarde créée"))
+        #expect(store.snapshots.count == 1)
+    }
+
+    @Test func laSauvegardeManuelleEstRefuseeQuandLEcritureEstBloquee() throws {
+        let root = makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try "xx".write(to: root.appendingPathComponent("randos.json"), atomically: true, encoding: .utf8)
+        let store = HikeStore(root: root)
+        #expect(store.snapshotNow() == "Sauvegarde impossible : les données ne sont pas chargées.")
+        #expect(store.snapshots.isEmpty)
+    }
+
+    // MARK: Restauration
+
+    @Test func restaurerUneCopieRetrouveLaListeEtGardeLEtatPrecedent() {
+        let root = makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = HikeStore(root: root)
+        store.hikes.append(hike("A"))
+        _ = store.snapshotNow()
+        store.hikes.append(hike("B"))
+        guard let snap = store.snapshots.first else {
+            Issue.record("Aucune copie trouvée")
+            return
+        }
+
+        let message = store.restoreSnapshot(snap)
+
+        #expect(message.hasPrefix("Sauvegarde du"))
+        #expect(store.hikes.map(\.name) == ["A"])
+        #expect(names(in: root).contains { $0.hasPrefix("randos.avant-restauration-") })
+    }
+
+    @Test func restaurerLaDerniereCopieApresCorruptionGardeLeFichierAbime() throws {
+        let root = makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = HikeStore(root: root)
+        first.hikes.append(hike("A"))
+        first.hikes.append(hike("B"))
+        _ = first.snapshotNow()
+        try "xx".write(to: root.appendingPathComponent("randos.json"), atomically: true, encoding: .utf8)
+
+        let store = HikeStore(root: root)
+        #expect(store.savingBlocked)
+        _ = store.restoreLatestSnapshot()
+
+        #expect(store.hikes.count == 2)
+        #expect(store.savingBlocked == false)
+        #expect(names(in: root).contains { $0.hasPrefix("randos.corrompu-") })
+    }
+
+    // MARK: Import de fichiers
+
+    @Test func unGPXIdentiqueEstReutiliseEtUnGPXDifferentEstNumerote() throws {
+        let root = makeRoot()
+        let other = makeRoot()
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            try? FileManager.default.removeItem(at: other)
+        }
+        let store = HikeStore(root: root)
+        let a = other.appendingPathComponent("trace.gpx")
+        try "a".write(to: a, atomically: true, encoding: .utf8)
+        #expect(store.importGPX(a) == "trace.gpx")
+        #expect(store.importGPX(a) == "trace.gpx")
+
+        let sub = other.appendingPathComponent("autre", isDirectory: true)
+        try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
+        let b = sub.appendingPathComponent("trace.gpx")
+        try "b".write(to: b, atomically: true, encoding: .utf8)
+        #expect(store.importGPX(b) == "trace 2.gpx")
+    }
+
+    @Test func lImportDeMediasIgnoreLesAutresFichiersEtNumeroteLesDoublons() throws {
+        let root = makeRoot()
+        let other = makeRoot()
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            try? FileManager.default.removeItem(at: other)
+        }
+        let store = HikeStore(root: root)
+        var h = hike("Test")
+        h.photoFolder = "Test"
+
+        let one = other.appendingPathComponent("un", isDirectory: true)
+        let two = other.appendingPathComponent("deux", isDirectory: true)
+        try FileManager.default.createDirectory(at: one, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: two, withIntermediateDirectories: true)
+        let p1 = one.appendingPathComponent("photo.jpg")
+        let p2 = two.appendingPathComponent("photo.jpg")
+        let note = one.appendingPathComponent("notes.txt")
+        try "1".write(to: p1, atomically: true, encoding: .utf8)
+        try "2".write(to: p2, atomically: true, encoding: .utf8)
+        try "n".write(to: note, atomically: true, encoding: .utf8)
+
+        _ = store.importMedia([p1, note], into: h)
+        _ = store.importMedia([p2], into: h)
+
+        #expect(names(in: store.folder(for: h)) == ["photo 2.jpg", "photo.jpg"])
+    }
+}
