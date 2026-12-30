@@ -1,8 +1,6 @@
 import Foundation
 import Combine
 import AppKit
-import ImageIO
-import CoreLocation
 
 enum MediaSort: String, CaseIterable, Identifiable {
     case name, date
@@ -240,35 +238,13 @@ final class HikeStore: ObservableObject {
             let e = $0.pathExtension.lowercased()
             return imageExtensions.contains(e) || videoExtensions.contains(e)
         }
-        func byName(_ a: URL, _ b: URL) -> Bool {
-            a.lastPathComponent.localizedStandardCompare(b.lastPathComponent) == .orderedAscending
-        }
-        switch sort {
-        case .name:
-            return urls.sorted(by: byName)
-        case .date:
-            return Self.sortByDate(urls)
-        }
+        return sort == .name ? Self.sortByName(urls) : Self.sortByDate(urls)
     }
         
     func sortedByDate(_ urls: [URL]) async -> [URL] {
         await Task.detached(priority: .userInitiated) {
             Self.sortByDate(urls)
         }.value
-    }
-
-    nonisolated private static func sortByDate(_ urls: [URL]) -> [URL] {
-        func byName(_ a: URL, _ b: URL) -> Bool {
-            a.lastPathComponent.localizedStandardCompare(b.lastPathComponent) == .orderedAscending
-        }
-        let dated = urls.map { ($0, captureDate(of: $0)) }
-        let known = dated.filter { $0.1 != .distantPast }
-            .sorted { $0.1 != $1.1 ? $0.1 < $1.1 : byName($0.0, $1.0) }
-            .map { $0.0 }
-        let unknown = dated.filter { $0.1 == .distantPast }
-            .map { $0.0 }
-            .sorted(by: byName)
-        return known + unknown
     }
 
     func coverURL(for hike: Hike) -> URL? {
@@ -355,19 +331,6 @@ final class HikeStore: ObservableObject {
             errorMessage = "« \(url.lastPathComponent) » n'a pas pu être mis à la corbeille : \(error.localizedDescription)"
             return false
         }
-    }
-
-    nonisolated static func captureDate(of url: URL) -> Date {
-        if imageExtensions.contains(url.pathExtension.lowercased()),
-           let src = CGImageSourceCreateWithURL(url as CFURL, nil),
-           let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
-           let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any],
-           let s = exif[kCGImagePropertyExifDateTimeOriginal] as? String {
-            let f = posixFormatter("yyyy:MM:dd HH:mm:ss")
-            if let d = f.date(from: s) { return d }
-        }
-        let v = try? url.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
-        return v?.creationDate ?? v?.contentModificationDate ?? .distantPast
     }
 
     // MARK: GPX
