@@ -203,7 +203,9 @@ final class HikeStore: ObservableObject {
         let fm = FileManager.default
         guard fm.fileExists(atPath: dataURL.path) else { return }
         let target = snapshotRoot.appendingPathComponent("randos-\(Date().fileDayText).json")
-        if !fm.fileExists(atPath: target.path) {
+        let hasValidCopy = (try? Data(contentsOf: target)).flatMap(Self.decode) != nil
+        if !hasValidCopy {
+            try? fm.removeItem(at: target)
             do {
                 try fm.copyItem(at: dataURL, to: target)
             } catch {
@@ -722,11 +724,19 @@ final class HikeStore: ObservableObject {
         var outcome: Result<Void, Error> = .failure(CocoaError(.fileWriteUnknown))
         NSFileCoordinator().coordinate(readingItemAt: folder, options: .forUploading,
                                        error: &coordError) { zipURL in
+            let fm = FileManager.default
+            let partial = dest.deletingLastPathComponent()
+                .appendingPathComponent(".\(UUID().uuidString).partial")
             do {
-                try? FileManager.default.removeItem(at: dest)
-                try FileManager.default.copyItem(at: zipURL, to: dest)
+                try fm.copyItem(at: zipURL, to: partial)
+                if fm.fileExists(atPath: dest.path) {
+                    _ = try fm.replaceItemAt(dest, withItemAt: partial)
+                } else {
+                    try fm.moveItem(at: partial, to: dest)
+                }
                 outcome = .success(())
             } catch {
+                try? fm.removeItem(at: partial)
                 outcome = .failure(error)
             }
         }
