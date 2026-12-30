@@ -523,4 +523,55 @@ struct HikeStoreTests {
         #expect(names(in: snaps).isEmpty)
         #expect(store.writeFailed == false)
     }
+    
+    
+    // MARK: Zip et reconstitution
+
+    @Test func unZipExporteEtRestaureRetrouveLaListeEtLesFichiers() async throws {
+        let source = makeRoot()
+        let target = makeRoot()
+        let zip = FileManager.default.temporaryDirectory
+            .appendingPathComponent("WildHikiTests-\(UUID().uuidString).zip")
+        defer {
+            try? FileManager.default.removeItem(at: source)
+            try? FileManager.default.removeItem(at: target)
+            try? FileManager.default.removeItem(at: zip)
+        }
+        let a = HikeStore(root: source)
+        var h = hike("Col")
+        h.photoFolder = "Col"
+        a.hikes.append(h)
+        let photoDir = a.folder(for: h)
+        try FileManager.default.createDirectory(at: photoDir, withIntermediateDirectories: true)
+        try "1".write(to: photoDir.appendingPathComponent("photo.jpg"), atomically: true, encoding: .utf8)
+        try "g".write(to: a.gpxRoot.appendingPathComponent("trace.gpx"), atomically: true, encoding: .utf8)
+
+        try HikeStore.makeZip(of: source, to: zip)
+        let b = HikeStore(root: target)
+        let plan = try await b.prepareZipRestore(zip)
+        let message = b.applyZipRestore(plan)
+
+        #expect(message.hasPrefix("Restauration terminée"))
+        #expect(b.hikes.map(\.name) == ["Col"])
+        #expect(FileManager.default.fileExists(atPath: b.folder(for: h).appendingPathComponent("photo.jpg").path))
+        #expect(FileManager.default.fileExists(atPath: b.gpxRoot.appendingPathComponent("trace.gpx").path))
+    }
+
+    @Test func laReconstructionRetrouveLesRandonneesDepuisLesDossiers() async throws {
+        let root = makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try "xx".write(to: root.appendingPathComponent("randos.json"), atomically: true, encoding: .utf8)
+        let store = HikeStore(root: root)
+        #expect(store.savingBlocked)
+        let folder = store.mediaRoot.appendingPathComponent("2026-05-01 Col du Sanetsch", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+        let message = await store.reconstructFromFiles()
+
+        #expect(message.contains("reconstituée"))
+        #expect(store.hikes.count == 1)
+        #expect(store.hikes.first?.name == "Col du Sanetsch")
+        #expect(store.hikes.first?.photoFolder == "2026-05-01 Col du Sanetsch")
+        #expect(store.savingBlocked == false)
+    }
 }

@@ -13,13 +13,37 @@
   "files": [
     { "path": "WildHiki-Info.plist" },
     { "kind": "folder", "path": "WildHiki", "target-membership": [ "WildHiki" ] },
-    { "kind": "folder", "path": "WildHikiTests", "target-membership": [ "WildHikiTests" ] },
     {
       "kind": "group",
       "name": "Products",
       "children": [
         { "path": "<PRODUCTS>/WildHiki.app", "id": "000000000000000000000120", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/WildHikiTests.xctest", "id": "3BC8769630E503D00066E28C", "type": "wrapper.cfbundle", "index": false },
+      ],
+    }, {
+      "kind": "folder",
+      "path": "WildHikiTests",
+      "target-membership": [
+        "WildHiki",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "WildHiki",
+          "exclusions": [
+            "GPXLoaderTests.swift",
+            "HikeStoreTests.swift",
+            "Support/DataFormatTests.swift",
+            "Support/TestSupport.swift",
+          ],
+        }, {
+          "target": "WildHikiTests",
+          "inclusions": [
+            "GPXLoaderTests.swift",
+            "HikeStoreTests.swift",
+            "Support/DataFormatTests.swift",
+            "Support/TestSupport.swift",
+          ],
+        },
       ],
     },
   ],
