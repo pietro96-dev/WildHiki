@@ -122,23 +122,15 @@ struct ContentView: View {
     var body: some View {
         splitView
             .alert("Fichier de données illisible",
-                   isPresented: recoveryBinding,
+                   isPresented: $store.recovery.isPresent(),
                    presenting: store.recovery) { issue in
                 if let d = issue.snapshotDate {
                     Button("Restaurer la sauvegarde du \(d)") {
-                        let msg = store.restoreLatestSnapshot()
-                        Task {
-                            try? await Task.sleep(for: .milliseconds(400))
-                            backupMessage = msg
-                        }
+                        announce(store.restoreLatestSnapshot())
                     }
                 }
                 Button("Reconstituer depuis GPX et médias") {
-                    Task {
-                        let msg = await store.reconstructFromFiles()
-                        try? await Task.sleep(for: .milliseconds(400))
-                        backupMessage = msg
-                    }
+                    Task { announce(await store.reconstructFromFiles()) }
                 }
                 Button("Ne rien faire", role: .cancel) {}
             } message: { issue in
@@ -172,7 +164,7 @@ struct ContentView: View {
             }
             .confirmationDialog(
                 "Supprimer cette randonnée ?",
-                isPresented: deleteDialogBinding,
+                isPresented: $hikeToDelete.isPresent(),
                 titleVisibility: .visible,
                 presenting: hikeToDelete
             ) { h in
@@ -186,42 +178,34 @@ struct ContentView: View {
             } message: { h in
                 Text("« \(h.name) »")
             }
-            .alert("Information", isPresented: backupAlertBinding) {
+            .alert("Information", isPresented: $backupMessage.isPresent()) {
                 Button("OK") {}
             } message: {
                 Text(backupMessage ?? "")
             }
-            .alert("Action impossible", isPresented: storeErrorBinding) {
+            .alert("Action impossible", isPresented: $store.errorMessage.isPresent()) {
                 Button("OK") {}
             } message: {
                 Text(store.errorMessage ?? "")
             }
             .confirmationDialog(
                 "Restaurer cette sauvegarde ?",
-                isPresented: restoreBinding,
+                isPresented: $snapshotToRestore.isPresent(),
                 titleVisibility: .visible,
                 presenting: snapshotToRestore
             ) { s in
                 Button("Restaurer la sauvegarde du \(s.label)", role: .destructive) {
-                    let msg = store.restoreSnapshot(s)
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(400))
-                        backupMessage = msg
-                    }
+                    announce(store.restoreSnapshot(s))
                 }
                 Button("Annuler", role: .cancel) {}
             } message: { s in
                 Text("Tes données actuelles seront remplacées par les \(s.count) randonnée(s) de cette sauvegarde. L'état actuel est gardé dans un fichier à part. Photos et GPX ne sont pas touchés.")
             }
             .alert("Restaurer depuis ce zip ?",
-                   isPresented: zipBinding,
+                   isPresented: $zipPlan.isPresent(),
                    presenting: zipPlan) { plan in
                 Button("Restaurer", role: .destructive) {
-                    let msg = store.applyZipRestore(plan)
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(400))
-                        backupMessage = msg
-                    }
+                    announce(store.applyZipRestore(plan))
                 }
                 Button("Annuler", role: .cancel) { store.discardZipRestore(plan) }
             } message: { plan in
@@ -258,30 +242,6 @@ struct ContentView: View {
         .frame(width: 0, height: 0)
     }
 
-    private var deleteDialogBinding: Binding<Bool> {
-        Binding(get: { hikeToDelete != nil }, set: { if !$0 { hikeToDelete = nil } })
-    }
-
-    private var backupAlertBinding: Binding<Bool> {
-        Binding(get: { backupMessage != nil }, set: { if !$0 { backupMessage = nil } })
-    }
-    
-    private var restoreBinding: Binding<Bool> {
-        Binding(get: { snapshotToRestore != nil }, set: { if !$0 { snapshotToRestore = nil } })
-    }
-    
-    private var zipBinding: Binding<Bool> {
-        Binding(get: { zipPlan != nil }, set: { if !$0 { zipPlan = nil } })
-    }
-    
-    private var recoveryBinding: Binding<Bool> {
-        Binding(get: { store.recovery != nil }, set: { if !$0 { store.recovery = nil } })
-    }
-    
-    private var storeErrorBinding: Binding<Bool> {
-        Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })
-    }
-
     private func recoveryText(_ issue: RecoveryIssue) -> String {
         var t = "randos.json ne peut pas être lu. Il n'a pas été modifié et rien ne sera écrasé sans ton accord.\n\n"
         if let d = issue.snapshotDate {
@@ -291,6 +251,13 @@ struct ContentView: View {
         }
         t += "La reconstitution ne retrouve que le nom, la date, le dossier photos et les valeurs du GPX. Météo, canton, cotation et remarques seront à refaire."
         return t
+    }
+    
+    private func announce(_ message: String) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            backupMessage = message
+        }
     }
     
     private func delete(_ hike: Hike, trashFiles: Bool) {
@@ -681,5 +648,11 @@ struct ContentView: View {
     private func askDelete(_ hike: Hike) {
         guard store.canModify() else { return }
         hikeToDelete = hike
+    }
+}
+
+extension Binding {
+    func isPresent<Wrapped>() -> Binding<Bool> where Value == Wrapped? {
+        Binding<Bool>(get: { wrappedValue != nil }, set: { if !$0 { wrappedValue = nil } })
     }
 }
