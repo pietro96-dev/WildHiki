@@ -31,7 +31,7 @@ Application macOS native, écrite en SwiftUI, qui sert de carnet personnel de ra
 - Recherche, tri, filtres (statut, cotation CAS, canton) et regroupement par année.
 - Navigation au clavier dans la liste et interface harmonisée sur un thème vert (liste, fiche, formulaire, bilan).
 - Bilan statistique et export PDF d'une randonnée (infos, carte swisstopo, profil, remarque et photos au choix).
-- Sauvegardes automatiques et manuelles, export et restauration par zip, reconstitution en cas de fichier illisible.
+- Copies automatiques de la liste (les 7 dernières), sauvegarde complète et restauration par zip, reconstitution en cas de fichier illisible.
 - Aide intégrée en français.
 
 ## Technologies

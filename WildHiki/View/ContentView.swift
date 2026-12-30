@@ -542,26 +542,24 @@ struct ContentView: View {
     
     private var backupMenu: some View {
         Menu {
-            Button("Créer une sauvegarde maintenant") {
-                backupMessage = store.snapshotNow()
-            }
-            Menu("Restaurer une sauvegarde") {
+            Button("Exporter une sauvegarde complète (zip)…", action: exportBackup)
+            Button("Restaurer depuis un zip…", action: chooseZipForRestore)
+            Divider()
+            Menu("Restaurer une copie automatique") {
                 if store.snapshots.isEmpty {
-                    Text("Aucune sauvegarde")
+                    Text("Aucune copie automatique")
                 }
                 ForEach(store.snapshots) { s in
                     Button("\(s.label) · \(s.count) randonnée(s)") { if store.canRestore() { snapshotToRestore = s } }
                 }
             }
-            Button("Restaurer depuis un zip…", action: chooseZipForRestore)
             Divider()
-            Button("Exporter une sauvegarde complète (zip)…", action: exportBackup)
             Button("Ouvrir le dossier des données") {
                 NSWorkspace.shared.open(store.root)
             }
             Divider()
-            Text(store.snapshots.first.map { "Dernière sauvegarde : \($0.label)" }
-                    ?? "Aucune sauvegarde automatique")
+            Text(store.snapshots.first.map { "Dernière copie automatique : \($0.label)" }
+                    ?? "Aucune copie automatique")
         } label: {
             Image(systemName: "externaldrive")
         }

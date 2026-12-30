@@ -110,33 +110,13 @@ struct HikeStoreTests {
         #expect(names(in: snaps).contains("randos-2020-01-01-101010.json"))
     }
 
-    @Test func laSauvegardeManuelleCreeUneCopie() {
-        let root = makeRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let store = HikeStore(root: root)
-        store.hikes.append(hike("A"))
-        let message = store.snapshotNow()
-        #expect(message.hasPrefix("Sauvegarde créée"))
-        #expect(store.snapshots.count == 1)
-    }
-
-    @Test func laSauvegardeManuelleEstRefuseeQuandLEcritureEstBloquee() throws {
-        let root = makeRoot()
-        defer { try? FileManager.default.removeItem(at: root) }
-        try "xx".write(to: root.appendingPathComponent("randos.json"), atomically: true, encoding: .utf8)
-        let store = HikeStore(root: root)
-        #expect(store.snapshotNow() == "Sauvegarde impossible : les données ne sont pas chargées.")
-        #expect(store.snapshots.isEmpty)
-    }
-
     // MARK: Restauration
 
     @Test func restaurerUneCopieRetrouveLaListeEtGardeLEtatPrecedent() {
         let root = makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }
+        HikeStore(root: root).hikes.append(hike("A"))
         let store = HikeStore(root: root)
-        store.hikes.append(hike("A"))
-        _ = store.snapshotNow()
         store.hikes.append(hike("B"))
         guard let snap = store.snapshots.first else {
             Issue.record("Aucune copie trouvée")
@@ -156,7 +136,7 @@ struct HikeStoreTests {
         let first = HikeStore(root: root)
         first.hikes.append(hike("A"))
         first.hikes.append(hike("B"))
-        _ = first.snapshotNow()
+        _ = HikeStore(root: root)
         try "xx".write(to: root.appendingPathComponent("randos.json"), atomically: true, encoding: .utf8)
 
         let store = HikeStore(root: root)
@@ -167,16 +147,15 @@ struct HikeStoreTests {
         #expect(store.savingBlocked == false)
         #expect(names(in: root).contains { $0.hasPrefix("randos.corrompu-") })
     }
-    
+
     @Test func restaurerEstRefuseSiLaCopieDuFichierAbimeEchoue() throws {
         let root = makeRoot()
         defer {
             try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
             try? FileManager.default.removeItem(at: root)
         }
-        let first = HikeStore(root: root)
-        first.hikes.append(hike("A"))
-        _ = first.snapshotNow()
+        HikeStore(root: root).hikes.append(hike("A"))
+        _ = HikeStore(root: root)
         let file = root.appendingPathComponent("randos.json")
         try "xx".write(to: file, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
@@ -187,6 +166,28 @@ struct HikeStoreTests {
         #expect(message.hasPrefix("Opération annulée"))
         #expect(store.savingBlocked)
         #expect(try String(contentsOf: file, encoding: .utf8) == "xx")
+    }
+
+    @Test func uneRestaurationEstRefuseeQuandLEnregistrementEstBloque() throws {
+        let root = makeRoot()
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        HikeStore(root: root).hikes.append(hike("A"))
+        let store = HikeStore(root: root)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
+        store.hikes.append(hike("B"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
+        guard let snap = store.snapshots.first else {
+            Issue.record("Aucune copie trouvée")
+            return
+        }
+
+        let message = store.restoreSnapshot(snap)
+
+        #expect(message.hasPrefix("Opération annulée"))
+        #expect(store.hikes.map(\.name) == ["A"])
     }
 
     // MARK: Import de fichiers
@@ -307,29 +308,6 @@ struct HikeStoreTests {
         store.retrySaving()
 
         #expect(store.writeFailed)
-    }
-
-    @Test func uneRestaurationEstRefuseeQuandLEnregistrementEstBloque() throws {
-        let root = makeRoot()
-        defer {
-            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
-            try? FileManager.default.removeItem(at: root)
-        }
-        let store = HikeStore(root: root)
-        store.hikes.append(hike("A"))
-        _ = store.snapshotNow()
-        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
-        store.hikes.append(hike("B"))
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
-        guard let snap = store.snapshots.first else {
-            Issue.record("Aucune copie trouvée")
-            return
-        }
-
-        let message = store.restoreSnapshot(snap)
-
-        #expect(message.hasPrefix("Opération annulée"))
-        #expect(store.hikes.map(\.name) == ["A"])
     }
 
     @Test func uneSuppressionEstRefuseeQuandLEnregistrementEchoue() throws {

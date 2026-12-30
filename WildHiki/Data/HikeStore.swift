@@ -231,39 +231,6 @@ final class HikeStore: ObservableObject {
         }
     }
 
-    func snapshotNow() -> String {
-        guard !savingBlocked else {
-            return "Sauvegarde impossible : les données ne sont pas chargées."
-        }
-        guard !writeFailed else {
-            return "Sauvegarde impossible : l'enregistrement est bloqué. Il faut libérer de la place ou vérifier que le dossier MesRandos est accessible, puis réessayer."
-        }
-        guard save() else {
-            errorMessage = nil
-            return "Sauvegarde impossible : l'enregistrement a échoué."
-        }
-        let fm = FileManager.default
-        let target = snapshotRoot.appendingPathComponent("randos-\(Date().fileStampText).json")
-        try? fm.removeItem(at: target)
-        do {
-            try fm.copyItem(at: dataURL, to: target)
-        } catch {
-            return "Échec de la sauvegarde : \(error.localizedDescription)"
-        }
-        refreshSnapshots()
-
-        let done = hikes.filter { !$0.isPlanned }.count
-        let planned = hikes.count - done
-        let time = Date().timeText
-        return """
-        Sauvegarde créée à \(time).
-
-        Contenu : la liste de tes \(hikes.count) randonnées (\(done) faites, \(planned) prévues) avec toutes leurs informations : cotation, distance, dénivelés, durée, météo, accompagnants, remarques, ainsi que les noms des fichiers GPX et des dossiers photos.
-
-        Non inclus : les photos, les vidéos et les fichiers GPX eux-mêmes. Ils restent dans leurs dossiers et ne sont pas copiés ici. Pour tout sauvegarder, utilise « Exporter une sauvegarde complète (zip) ».
-        """
-    }
-
     func restoreSnapshot(_ s: SnapshotInfo) -> String {
         guard let data = try? Data(contentsOf: s.url), let h = Self.decode(data) else {
             return "Cette sauvegarde est illisible."
