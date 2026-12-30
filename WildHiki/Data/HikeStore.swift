@@ -167,6 +167,29 @@ final class HikeStore: ObservableObject {
         errorMessage = readOnlyMessage
         return false
     }
+    
+    private func canTrash(_ url: URL) -> Bool {
+        let fm = FileManager.default
+        var isDir: ObjCBool = false
+        guard fm.fileExists(atPath: url.path, isDirectory: &isDir) else { return true }
+        guard fm.isWritableFile(atPath: url.deletingLastPathComponent().path) else { return false }
+        return !isDir.boolValue || fm.isWritableFile(atPath: url.path)
+    }
+
+    private func putBack(_ moved: [(original: URL, trashed: URL)]) {
+        var stuck: [String] = []
+        for item in moved.reversed() {
+            do {
+                try FileManager.default.moveItem(at: item.trashed, to: item.original)
+            } catch {
+                stuck.append(item.original.lastPathComponent)
+            }
+        }
+        if !stuck.isEmpty {
+            let previous = errorMessage.map { $0 + "\n\n" } ?? ""
+            errorMessage = previous + "Ces éléments n'ont pas pu être remis à leur place et se trouvent dans la Corbeille : \(stuck.joined(separator: ", "))."
+        }
+    }
 
     private func dailySnapshot() {
         let fm = FileManager.default
@@ -492,26 +515,46 @@ final class HikeStore: ObservableObject {
     }
 
     @discardableResult
-    func delete(_ hike: Hike, trashFiles: Bool) -> [String] {
-        hikes.removeAll { $0.id == hike.id }
-        guard !hikes.contains(where: { $0.id == hike.id }) else { return [] }
-        guard trashFiles else { return [] }
+    func delete(_ hike: Hike, trashFiles: Bool) -> Bool {
+        guard canModify() else { return false }
 
-        var failed: [String] = []
-        let mediaFolder = folder(for: hike)
-        let folderShared = hikes.contains { folder(for: $0) == mediaFolder }
-        if !folderShared, FileManager.default.fileExists(atPath: mediaFolder.path) {
-            if (try? FileManager.default.trashItem(at: mediaFolder, resultingItemURL: nil)) == nil {
-                failed.append(mediaFolder.lastPathComponent)
+        var toTrash: [URL] = []
+        if trashFiles {
+            let mediaFolder = folder(for: hike)
+            let folderShared = hikes.contains { $0.id != hike.id && folder(for: $0) == mediaFolder }
+            if !folderShared, FileManager.default.fileExists(atPath: mediaFolder.path) {
+                toTrash.append(mediaFolder)
+            }
+            let gpxShared = hikes.contains { $0.id != hike.id && $0.gpxFile == hike.gpxFile }
+            if let gpx = gpxURL(for: hike), !gpxShared {
+                toTrash.append(gpx)
             }
         }
-        let gpxShared = hikes.contains { $0.gpxFile == hike.gpxFile }
-        if let gpx = gpxURL(for: hike), !gpxShared {
-            if (try? FileManager.default.trashItem(at: gpx, resultingItemURL: nil)) == nil {
-                failed.append(gpx.lastPathComponent)
+
+        if let blocked = toTrash.first(where: { !canTrash($0) }) {
+            errorMessage = "« \(blocked.lastPathComponent) » ne peut pas être mis à la corbeille : le dossier n'est pas accessible en écriture. La randonnée n'a pas été supprimée."
+            return false
+        }
+
+        var moved: [(original: URL, trashed: URL)] = []
+        for url in toTrash {
+            var result: NSURL?
+            do {
+                try FileManager.default.trashItem(at: url, resultingItemURL: &result)
+                if let trashed = result as URL? { moved.append((url, trashed)) }
+            } catch {
+                errorMessage = "« \(url.lastPathComponent) » n'a pas pu être mis à la corbeille : \(error.localizedDescription)\n\nLa randonnée n'a pas été supprimée."
+                putBack(moved)
+                return false
             }
         }
-        return failed
+
+        hikes.removeAll { $0.id == hike.id }
+        if hikes.contains(where: { $0.id == hike.id }) {
+            putBack(moved)
+            return false
+        }
+        return true
     }
 
     // MARK: Médias
@@ -614,6 +657,10 @@ final class HikeStore: ObservableObject {
     @discardableResult
     func removeMedia(_ url: URL) -> Bool {
         guard canModify() else { return false }
+        guard canTrash(url) else {
+            errorMessage = "« \(url.lastPathComponent) » ne peut pas être mis à la corbeille : le dossier n'est pas accessible en écriture."
+            return false
+        }
         do {
             try FileManager.default.trashItem(at: url, resultingItemURL: nil)
             return true

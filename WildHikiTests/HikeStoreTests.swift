@@ -343,10 +343,70 @@ struct HikeStoreTests {
         store.hikes.append(a)
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
 
-        store.delete(a, trashFiles: false)
+        #expect(store.delete(a, trashFiles: false) == false)
 
         #expect(store.hikes.count == 1)
+        #expect(store.writeFailed)
         #expect(store.errorMessage != nil)
+    }
+    
+    @Test func uneSuppressionEstRefuseeQuandLEnregistrementEstDejaBloque() throws {
+        let root = makeRoot()
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let store = HikeStore(root: root)
+        let a = hike("A")
+        store.hikes.append(a)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
+        store.hikes.append(hike("B"))
+        store.errorMessage = nil
+
+        #expect(store.delete(a, trashFiles: false) == false)
+
+        #expect(store.hikes.map(\.name) == ["A"])
+        #expect(store.errorMessage != nil)
+    }
+    
+    @Test func uneSuppressionAvecCorbeilleEstRefuseeSiLeDossierNEstPasDeplacable() throws {
+        let root = makeRoot()
+        let medias = root.appendingPathComponent("Medias", isDirectory: true)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: medias.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let store = HikeStore(root: root)
+        var h = hike("A")
+        h.photoFolder = "A"
+        store.hikes.append(h)
+        let folder = store.folder(for: h)
+        let photo = folder.appendingPathComponent("photo.jpg")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "1".write(to: photo, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: medias.path)
+
+        #expect(store.delete(h, trashFiles: true) == false)
+        #expect(store.hikes.count == 1)
+        #expect(FileManager.default.fileExists(atPath: photo.path))
+        #expect(store.errorMessage != nil)
+    }
+
+    @Test func uneSuppressionSansCorbeilleRetireLaRandonneeEtGardeLesFichiers() throws {
+        let root = makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = HikeStore(root: root)
+        var h = hike("A")
+        h.photoFolder = "A"
+        store.hikes.append(h)
+        let folder = store.folder(for: h)
+        let photo = folder.appendingPathComponent("photo.jpg")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "1".write(to: photo, atomically: true, encoding: .utf8)
+
+        #expect(store.delete(h, trashFiles: false))
+        #expect(store.hikes.isEmpty)
+        #expect(FileManager.default.fileExists(atPath: photo.path))
     }
 
     @Test func uneEcritureReussieNeSignaleRien() {

@@ -294,13 +294,8 @@ struct ContentView: View {
     }
     
     private func delete(_ hike: Hike, trashFiles: Bool) {
-        let failed = store.delete(hike, trashFiles: trashFiles)
-        if selection == hike.id, !store.hikes.contains(where: { $0.id == hike.id }) {
-            selection = nil
-        }
-        if !failed.isEmpty {
-            backupMessage = "La randonnée a été supprimée, mais ces éléments n'ont pas pu être mis à la corbeille et restent dans MesRandos : \(failed.joined(separator: ", "))."
-        }
+        guard store.delete(hike, trashFiles: trashFiles) else { return }
+        if selection == hike.id { selection = nil }
     }
 
     private var splitView: some View {
