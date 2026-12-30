@@ -633,6 +633,7 @@ final class HikeStore: ObservableObject {
                 try fm.copyItem(at: url, to: target)
                 copied.append(target)
             } catch {
+                try? fm.removeItem(at: target)
                 failed.append(url.lastPathComponent)
             }
         }
@@ -711,6 +712,7 @@ final class HikeStore: ObservableObject {
         do {
             try fm.copyItem(at: url, to: target)
         } catch {
+            try? fm.removeItem(at: target)
             errorMessage = "Le fichier GPX n'a pas pu être copié : \(error.localizedDescription)"
             return nil
         }
