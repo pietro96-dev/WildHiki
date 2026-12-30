@@ -6,6 +6,7 @@ struct MediaViewer: View {
     @EnvironmentObject var store: HikeStore
     @Binding var index: Int?
     @State private var confirmDelete = false
+    @State private var trashError: String?
     let isCover: (URL) -> Bool
     let onToggleCover: (URL) -> Void
 
@@ -44,6 +45,12 @@ struct MediaViewer: View {
             Button("Annuler", role: .cancel) {}
         } message: {
             Text(url?.lastPathComponent ?? "")
+        }
+        .alert("Corbeille impossible",
+               isPresented: Binding(get: { trashError != nil }, set: { if !$0 { trashError = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(trashError ?? "")
         }
         .frame(width: viewerSize.width, height: viewerSize.height)
         .onAppear { reload() }
@@ -266,13 +273,21 @@ struct MediaViewer: View {
     // MARK: Suppression
 
     private func deleteCurrent() {
-        guard url != nil, !store.isReadOnly else { return }
+        guard let file = url, !store.isReadOnly else { return }
         let old = index
-        let newIndex = model.trashItem(at: current)
-        index = newIndex
-        if let newIndex, old == newIndex {
-            model.load(at: newIndex)
-            model.loadInfo(at: newIndex)
+        do {
+            let newIndex = try model.trashItem(at: current)
+            index = newIndex
+            if let newIndex, old == newIndex {
+                model.load(at: newIndex)
+                model.loadInfo(at: newIndex)
+            }
+        } catch {
+            let message = "« \(file.lastPathComponent) » n'a pas pu être mis à la corbeille : \(error.localizedDescription)"
+            Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                trashError = message
+            }
         }
     }
 }

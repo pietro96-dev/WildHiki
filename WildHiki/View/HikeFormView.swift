@@ -574,7 +574,11 @@ struct HikeFormView: View {
     }
 
     private func removeNow(_ url: URL) {
-        guard store.removeMedia(url) else { return }
+        guard store.removeMedia(url) else {
+            mediaNotice = store.errorMessage
+            store.errorMessage = nil
+            return
+        }
         let path = url.standardizedFileURL.path
         addedURLs.removeAll { $0.standardizedFileURL.path == path }
         if hike.coverFile == url.lastPathComponent { hike.coverFile = "" }

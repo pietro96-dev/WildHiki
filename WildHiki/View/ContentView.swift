@@ -191,7 +191,7 @@ struct ContentView: View {
             } message: {
                 Text(backupMessage ?? "")
             }
-            .alert("Enregistrement impossible", isPresented: storeErrorBinding) {
+            .alert("Action impossible", isPresented: storeErrorBinding) {
                 Button("OK") {}
             } message: {
                 Text(store.errorMessage ?? "")
@@ -291,6 +291,16 @@ struct ContentView: View {
         }
         t += "La reconstitution ne retrouve que le nom, la date, le dossier photos et les valeurs du GPX. Météo, canton, cotation et remarques seront à refaire."
         return t
+    }
+    
+    private func delete(_ hike: Hike, trashFiles: Bool) {
+        let failed = store.delete(hike, trashFiles: trashFiles)
+        if selection == hike.id, !store.hikes.contains(where: { $0.id == hike.id }) {
+            selection = nil
+        }
+        if !failed.isEmpty {
+            backupMessage = "La randonnée a été supprimée, mais ces éléments n'ont pas pu être mis à la corbeille et restent dans MesRandos : \(failed.joined(separator: ", "))."
+        }
     }
 
     private var splitView: some View {
@@ -579,11 +589,6 @@ struct ContentView: View {
     private func select(_ id: Hike.ID) {
         if !filtered.contains(where: { $0.id == id }) { clearFilters() }
         selection = id
-    }
-
-    private func delete(_ hike: Hike, trashFiles: Bool) {
-        if selection == hike.id { selection = nil }
-        store.delete(hike, trashFiles: trashFiles)
     }
     
     private func moveSelection(by step: Int) {

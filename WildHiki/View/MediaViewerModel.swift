@@ -146,10 +146,10 @@ final class MediaViewerModel {
     // MARK: Suppression et fermeture
 
     /// Met le fichier à la corbeille et renvoie le nouvel index (nil s'il ne reste rien).
-    func trashItem(at current: Int) -> Int? {
+    func trashItem(at current: Int) throws -> Int? {
         guard items.indices.contains(current) else { return nil }
         player?.pause()
-        try? FileManager.default.trashItem(at: items[current], resultingItemURL: nil)
+        try FileManager.default.trashItem(at: items[current], resultingItemURL: nil)
         items.remove(at: current)
         return items.isEmpty ? nil : min(current, items.count - 1)
     }

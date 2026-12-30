@@ -491,20 +491,27 @@ final class HikeStore: ObservableObject {
         if let i = hikes.firstIndex(where: { $0.id == hike.id }) { hikes[i] = hike }
     }
 
-    func delete(_ hike: Hike, trashFiles: Bool) {
+    @discardableResult
+    func delete(_ hike: Hike, trashFiles: Bool) -> [String] {
         hikes.removeAll { $0.id == hike.id }
-        guard !hikes.contains(where: { $0.id == hike.id }) else { return }
-        guard trashFiles else { return }
+        guard !hikes.contains(where: { $0.id == hike.id }) else { return [] }
+        guard trashFiles else { return [] }
 
+        var failed: [String] = []
         let mediaFolder = folder(for: hike)
         let folderShared = hikes.contains { folder(for: $0) == mediaFolder }
         if !folderShared, FileManager.default.fileExists(atPath: mediaFolder.path) {
-            try? FileManager.default.trashItem(at: mediaFolder, resultingItemURL: nil)
+            if (try? FileManager.default.trashItem(at: mediaFolder, resultingItemURL: nil)) == nil {
+                failed.append(mediaFolder.lastPathComponent)
+            }
         }
         let gpxShared = hikes.contains { $0.gpxFile == hike.gpxFile }
         if let gpx = gpxURL(for: hike), !gpxShared {
-            try? FileManager.default.trashItem(at: gpx, resultingItemURL: nil)
+            if (try? FileManager.default.trashItem(at: gpx, resultingItemURL: nil)) == nil {
+                failed.append(gpx.lastPathComponent)
+            }
         }
+        return failed
     }
 
     // MARK: Médias
@@ -607,7 +614,13 @@ final class HikeStore: ObservableObject {
     @discardableResult
     func removeMedia(_ url: URL) -> Bool {
         guard canModify() else { return false }
-        return (try? FileManager.default.trashItem(at: url, resultingItemURL: nil)) != nil
+        do {
+            try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+            return true
+        } catch {
+            errorMessage = "« \(url.lastPathComponent) » n'a pas pu être mis à la corbeille : \(error.localizedDescription)"
+            return false
+        }
     }
 
     nonisolated static func captureDate(of url: URL) -> Date {
