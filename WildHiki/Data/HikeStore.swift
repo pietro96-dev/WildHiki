@@ -204,10 +204,6 @@ final class HikeStore: ObservableObject {
         guard fm.fileExists(atPath: dataURL.path) else { return }
         let target = snapshotRoot.appendingPathComponent("randos-\(Date().fileDayText).json")
         if !fm.fileExists(atPath: target.path) {
-            guard fm.isWritableFile(atPath: snapshotRoot.path) else {
-                errorMessage = "La copie automatique du jour n'a pas pu être créée : le dossier Sauvegardes n'est pas accessible en écriture."
-                return
-            }
             do {
                 try fm.copyItem(at: dataURL, to: target)
             } catch {
@@ -235,10 +231,7 @@ final class HikeStore: ObservableObject {
         guard let data = try? Data(contentsOf: s.url), let h = Self.decode(data) else {
             return "Cette sauvegarde est illisible."
         }
-        guard backupCurrentFile(prefix: "randos.avant-restauration") else {
-            return "Opération annulée : impossible de garder une copie de l'état actuel. Rien n'a été modifié."
-        }
-        guard replaceHikes(h) else { return Self.notSavedMessage }
+        if let failure = replaceKeepingCopy(h, prefix: "randos.avant-restauration") { return failure }
         refreshSnapshots()
         return "Sauvegarde du \(s.label) restaurée : \(h.count) randonnée(s). L'état d'avant est gardé dans randos.avant-restauration-….json."
     }
@@ -333,11 +326,7 @@ final class HikeStore: ObservableObject {
         let fm = FileManager.default
         defer { try? fm.removeItem(at: plan.tempDir) }
 
-        guard backupCurrentFile(prefix: "randos.avant-restauration") else {
-            return "Opération annulée : impossible de garder une copie de l'état actuel. Rien n'a été modifié."
-        }
-        
-        guard replaceHikes(plan.hikes) else { return Self.notSavedMessage }
+        if let failure = replaceKeepingCopy(plan.hikes, prefix: "randos.avant-restauration") { return failure }
 
         let addedMedia = mergeFolder(plan.contentRoot.appendingPathComponent("Medias"), into: mediaRoot)
         let addedGPX = mergeFolder(plan.contentRoot.appendingPathComponent("GPX"), into: gpxRoot)
@@ -389,28 +378,25 @@ final class HikeStore: ObservableObject {
     private func backupCurrentFile(prefix: String) -> Bool {
         let fm = FileManager.default
         guard fm.fileExists(atPath: dataURL.path) else { return true }
-        let copy = root.appendingPathComponent("\(prefix)-\(Date().fileStampText).json")
-        do {
-            try fm.copyItem(at: dataURL, to: copy)
-            return true
-        } catch {
-            return false
+        let copy = uniqueURL(for: "\(prefix)-\(Date().fileStampText).json", in: root)
+        return (try? fm.copyItem(at: dataURL, to: copy)) != nil
+    }
+
+    private func replaceKeepingCopy(_ list: [Hike], prefix: String) -> String? {
+        guard !writeFailed else { return Self.notSavedMessage }
+        guard backupCurrentFile(prefix: prefix) else {
+            return "Opération annulée : impossible de garder une copie du fichier de données actuel. Rien n'a été modifié."
         }
+        return replaceHikes(list) ? nil : Self.notSavedMessage
     }
 
     func restoreLatestSnapshot() -> String {
         guard let snap = latestValidSnapshot() else { return "Aucune sauvegarde valide trouvée." }
-        guard backupCurrentFile(prefix: "randos.corrompu") else {
-            return "Opération annulée : impossible de garder une copie du fichier abîmé. Rien n'a été modifié."
-        }
-        guard replaceHikes(snap.hikes) else { return Self.notSavedMessage }
+        if let failure = replaceKeepingCopy(snap.hikes, prefix: "randos.corrompu") { return failure }
         return "Sauvegarde du \(snap.date) restaurée : \(snap.hikes.count) randonnée(s). Le fichier abîmé a été gardé (randos.corrompu-….json)."
     }
 
     func reconstructFromFiles() async -> String {
-        guard backupCurrentFile(prefix: "randos.corrompu") else {
-            return "Opération annulée : impossible de garder une copie du fichier abîmé. Rien n'a été modifié."
-        }
         let gpxDir = gpxRoot
         var remaining = await Task.detached(priority: .userInitiated) {
             Self.scanGPX(in: gpxDir)
@@ -453,7 +439,7 @@ final class HikeStore: ObservableObject {
         guard !rebuilt.isEmpty else {
             return "Rien à reconstituer : aucun dossier dans Medias et aucun GPX dans GPX."
         }
-        guard replaceHikes(rebuilt) else { return Self.notSavedMessage }
+        if let failure = replaceKeepingCopy(rebuilt, prefix: "randos.corrompu") { return failure }
         return "\(rebuilt.count) randonnée(s) reconstituée(s) à partir des dossiers et des GPX. Météo, canton, cotation, accompagnants et remarques sont à refaire (cotation mise à T2 par défaut)."
     }
 
