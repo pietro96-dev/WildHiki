@@ -123,7 +123,7 @@ struct HelpView: View {
             HelpBullet("Le menu **Trier et filtrer** change l'ordre (date, distance, dénivelé, durée, nom) et filtre par difficulté et par canton. L'icône est pleine quand un de ces filtres est actif. **Réinitialiser les filtres** les enlève tous, y compris le statut.")
             HelpBullet("Quand tu ouvres une randonnée depuis la carte globale ou que tu en crées une, et qu'un filtre ou une recherche la cache, les filtres sont enlevés automatiquement pour qu'elle apparaisse dans la liste.")
             HelpBullet("Le compteur « 12 / 40 » indique combien de randonnées sont affichées sur le total.")
-            HelpBullet("**Supprimer** (⌘⌫) demande confirmation et te laisse choisir de garder ou de mettre à la corbeille les photos, vidéos et GPX. Un dossier de photos ou un GPX utilisé aussi par une autre randonnée est toujours conservé.")
+            HelpBullet("**Supprimer** (⌘⌫) demande confirmation et te laisse choisir de garder ou de mettre à la corbeille les photos, vidéos et GPX. Un dossier de photos ou un GPX utilisé aussi par une autre randonnée est toujours conservé. Si la mise à la corbeille est impossible, la randonnée n'est pas supprimée et l'app t'explique pourquoi.")
         }
     }
 
@@ -159,7 +159,7 @@ struct HelpView: View {
         HelpPage(title: "Sauvegardes et données", icon: "externaldrive") {
             HelpText("Tes données sont dans **Documents/MesRandos** : le fichier randos.json (la liste), et les dossiers Medias, GPX et Sauvegardes. L'icône disque au-dessus de la liste ouvre le menu des sauvegardes.")
             HelpBullet("**Copie automatique** : une copie de randos.json est faite chaque jour à l'ouverture. Les 7 plus récentes sont gardées. Si la copie ne peut pas être créée, l'app te le signale.")
-            HelpBullet("**Exporter une sauvegarde complète (zip)** : c'est la sauvegarde manuelle. Elle contient tout : la liste, les photos, les vidéos et les GPX. Tu choisis où l'enregistrer et l'app ne la supprime jamais. Fais-le de temps en temps et garde le zip ailleurs que sur ton Mac.")
+            HelpBullet("**Exporter une sauvegarde complète (zip)** : c'est la sauvegarde manuelle. Elle contient tout : la liste, les photos, les vidéos et les GPX. Tu choisis où l'enregistrer, en dehors du dossier MesRandos, et l'app ne la supprime jamais. Si tu remplaces un zip existant, l'ancien n'est remplacé qu'une fois le nouveau terminé. Fais-le de temps en temps et garde le zip ailleurs que sur ton Mac.")
             HelpBullet("**Restaurer** : depuis une copie automatique (seule la liste est remplacée) ou depuis un zip (la liste est remplacée, et les photos, vidéos et GPX manquants sont ajoutés). L'état d'avant est toujours gardé dans un fichier à part, et aucun fichier existant n'est écrasé.")
             HelpBullet("Si randos.json est illisible, l'app ne l'écrase pas et te propose de restaurer la dernière sauvegarde valide ou de reconstituer la liste depuis tes GPX et tes dossiers de médias.")
             HelpBullet("Tant que les données n'ont pas pu être chargées, une bannière orange **Données non chargées** s'affiche au-dessus de la liste : rien n'est enregistré, et le bouton **Réparer…** rouvre les options de récupération.")
