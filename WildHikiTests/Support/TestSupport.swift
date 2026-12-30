@@ -19,6 +19,19 @@ final class Sandbox {
 
     @MainActor func makeStore() -> HikeStore { HikeStore(root: root) }
 
+    var externalDir: URL { root.appendingPathComponent("_externe", isDirectory: true) }
+
+    func makeZip(of dir: URL, to zip: URL) throws {
+        try FileManager.default.createDirectory(at: zip.deletingLastPathComponent(),
+                                                withIntermediateDirectories: true)
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        p.arguments = ["-c", "-k", "--keepParent", dir.path, zip.path]
+        try p.run()
+        p.waitUntilExit()
+        guard p.terminationStatus == 0 else { throw CocoaError(.fileWriteUnknown) }
+    }
+    
     func lock(_ url: URL) throws {
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: url.path)
         locked.append(url)
@@ -55,18 +68,6 @@ final class Sandbox {
         }
         try? FileManager.default.removeItem(at: root)
     }
-}
-
-func withSandbox<T>(_ body: (Sandbox) throws -> T) rethrows -> T {
-    let sandbox = Sandbox()
-    defer { sandbox.cleanUp() }
-    return try body(sandbox)
-}
-
-func withSandbox<T>(_ body: (Sandbox) async throws -> T) async rethrows -> T {
-    let sandbox = Sandbox()
-    defer { sandbox.cleanUp() }
-    return try await body(sandbox)
 }
 
 @MainActor
