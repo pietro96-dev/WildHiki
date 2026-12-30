@@ -158,7 +158,7 @@ struct HelpView: View {
     private var backupPage: some View {
         HelpPage(title: "Sauvegardes et données", icon: "externaldrive") {
             HelpText("Tes données sont dans **Documents/MesRandos** : le fichier randos.json (la liste), et les dossiers Medias, GPX et Sauvegardes. L'icône disque au-dessus de la liste ouvre le menu des sauvegardes.")
-            HelpBullet("**Sauvegarde automatique** : une copie de randos.json est faite chaque jour à l'ouverture. Les 14 plus récentes sont gardées.")
+            HelpBullet("**Sauvegarde automatique** : une copie de randos.json est faite chaque jour à l'ouverture. Les 7 plus récentes sont gardées.")
             HelpBullet("**Créer une sauvegarde maintenant** : copie la liste des randonnées (sans les photos, vidéos et GPX).")
             HelpBullet("**Exporter une sauvegarde complète (zip)** : tout est inclus. Fais-le de temps en temps et garde le zip ailleurs que sur ton Mac.")
             HelpBullet("**Restaurer** : depuis une sauvegarde de la liste ou depuis un zip. L'état d'avant est toujours gardé dans un fichier à part, et aucun fichier existant n'est écrasé.")

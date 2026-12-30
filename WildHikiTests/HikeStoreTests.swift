@@ -73,7 +73,7 @@ struct HikeStoreTests {
         #expect(store.snapshots.first?.label.hasSuffix("(auto)") == true)
     }
 
-    @Test func seulesLesQuatorzeCopiesQuotidiennesLesPlusRecentesSontGardees() throws {
+    @Test func seulesLesSeptCopiesQuotidiennesLesPlusRecentesSontGardees() throws {
         let root = makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let snaps = root.appendingPathComponent("Sauvegardes", isDirectory: true)
@@ -87,7 +87,7 @@ struct HikeStoreTests {
         _ = HikeStore(root: root)
 
         let left = names(in: snaps)
-        #expect(left.count == 14)
+        #expect(left.count == 7)
         #expect(!left.contains("randos-2020-01-01.json"))
         #expect(left.contains("randos-2020-01-20.json"))
     }
@@ -526,5 +526,23 @@ struct HikeStoreTests {
         #expect(store.checkTrashable([photo]) == false)
         #expect(store.removeMedia(photo) == false)
         #expect(FileManager.default.fileExists(atPath: photo.path))
+    }
+    
+    @Test func uneCopieQuotidienneImpossibleEstSignaleeAuLancement() throws {
+        let root = makeRoot()
+        let snaps = root.appendingPathComponent("Sauvegardes", isDirectory: true)
+        try FileManager.default.createDirectory(at: snaps, withIntermediateDirectories: true)
+        try "[]".write(to: root.appendingPathComponent("randos.json"), atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: snaps.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: snaps.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+
+        let store = HikeStore(root: root)
+
+        #expect(store.errorMessage != nil)
+        #expect(names(in: snaps).isEmpty)
+        #expect(store.writeFailed == false)
     }
 }

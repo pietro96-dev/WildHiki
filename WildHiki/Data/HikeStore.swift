@@ -197,12 +197,25 @@ final class HikeStore: ObservableObject {
         }
     }
 
+    private static let dailyCopiesToKeep = 7
+
     private func dailySnapshot() {
         let fm = FileManager.default
         guard fm.fileExists(atPath: dataURL.path) else { return }
         let target = snapshotRoot.appendingPathComponent("randos-\(Date().fileDayText).json")
-        if !fm.fileExists(atPath: target.path) { try? fm.copyItem(at: dataURL, to: target) }
-        for old in snapshotFiles().filter({ !$0.manual }).dropFirst(14) {
+        if !fm.fileExists(atPath: target.path) {
+            guard fm.isWritableFile(atPath: snapshotRoot.path) else {
+                errorMessage = "La copie automatique du jour n'a pas pu être créée : le dossier Sauvegardes n'est pas accessible en écriture."
+                return
+            }
+            do {
+                try fm.copyItem(at: dataURL, to: target)
+            } catch {
+                errorMessage = "La copie automatique du jour n'a pas pu être créée : \(error.localizedDescription)"
+                return
+            }
+        }
+        for old in snapshotFiles().filter({ !$0.manual }).dropFirst(Self.dailyCopiesToKeep) {
             try? fm.removeItem(at: old.url)
         }
     }
