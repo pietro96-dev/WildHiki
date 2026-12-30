@@ -165,6 +165,27 @@ struct HikeStoreTests {
         #expect(store.savingBlocked == false)
         #expect(names(in: root).contains { $0.hasPrefix("randos.corrompu-") })
     }
+    
+    @Test func restaurerEstRefuseSiLaCopieDuFichierAbimeEchoue() throws {
+        let root = makeRoot()
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let first = HikeStore(root: root)
+        first.hikes.append(hike("A"))
+        _ = first.snapshotNow()
+        let file = root.appendingPathComponent("randos.json")
+        try "xx".write(to: file, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
+
+        let store = HikeStore(root: root)
+        let message = store.restoreLatestSnapshot()
+
+        #expect(message.hasPrefix("Opération annulée"))
+        #expect(store.savingBlocked)
+        #expect(try String(contentsOf: file, encoding: .utf8) == "xx")
+    }
 
     // MARK: Import de fichiers
 
