@@ -651,6 +651,10 @@ struct ContentView: View {
         guard panel.runModal() == .OK, let dest = panel.url else { return }
 
         let src = store.root
+        guard !dest.standardizedFileURL.path.hasPrefix(src.standardizedFileURL.path + "/") else {
+            backupMessage = "Choisis un emplacement en dehors du dossier MesRandos : la sauvegarde ne peut pas être enregistrée à l'intérieur d'elle-même."
+            return
+        }
         Task {
             let result = await Task.detached(priority: .userInitiated) {
                 Result { try HikeStore.makeZip(of: src, to: dest) }
