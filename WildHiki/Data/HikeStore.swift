@@ -44,12 +44,25 @@ struct RestoreError: LocalizedError {
 
 @MainActor
 final class HikeStore: ObservableObject {
-    @Published var hikes: [Hike] = [] { didSet { save() } }
-    @Published var errorMessage: String?
-    @Published var recovery: RecoveryIssue?
-    @Published private(set) var savingBlocked = false
-    @Published private(set) var snapshots: [SnapshotInfo] = []
+    @Published var hikes: [Hike] = [] {
+        didSet {
+            guard !isApplyingWithoutSaving else { return }
+            if isReadOnly {
+                errorMessage = readOnlyMessage
+                applyWithoutSaving(oldValue)
+            } else if !save() {
+                applyWithoutSaving(oldValue)
+            }
+        }
+    }
 
+    var isReadOnly: Bool { savingBlocked || writeFailed }
+    @Published var recovery: RecoveryIssue?
+    @Published var errorMessage: String?
+    @Published private(set) var savingBlocked = false
+    @Published private(set) var writeFailed = false
+    @Published private(set) var snapshots: [SnapshotInfo] = []
+    private var isApplyingWithoutSaving = false
     let root: URL
     
     // Nom historique conservé volontairement : changer ce nom ferait perdre l'accès aux données existantes.
@@ -83,7 +96,7 @@ final class HikeStore: ObservableObject {
             showRecoveryAlert()
             return false
         }
-        hikes = h
+        applyWithoutSaving(h)
         return true
     }
 
@@ -93,17 +106,54 @@ final class HikeStore: ObservableObject {
         return try? dec.decode([Hike].self, from: data)
     }
 
-    private func save() {
-        guard !savingBlocked else { return }
+    @discardableResult
+    private func save() -> Bool {
+        guard !savingBlocked else { return false }
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .iso8601
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         do {
             let data = try enc.encode(hikes)
             try data.write(to: dataURL, options: .atomic)
+            return true
         } catch {
-            errorMessage = "Tes randonnées n'ont pas pu être enregistrées : \(error.localizedDescription)\n\nTes dernières modifications ne sont pas sauvegardées. Vérifie qu'il reste de la place sur le disque et que le dossier MesRandos est accessible."
+            writeFailed = true
+            errorMessage = "Les randonnées n'ont pas pu être enregistrées : \(error.localizedDescription)\n\nL'enregistrement est bloqué : les modifications sont refusées tant que le problème n'est pas résolu. Il faut libérer de la place ou vérifier que le dossier MesRandos est accessible, puis réessayer."
+            return false
         }
+    }
+    
+    private static let notSavedMessage = "Opération annulée : les données n'ont pas pu être enregistrées. Rien n'a été modifié."
+
+    private var readOnlyMessage: String {
+        if savingBlocked {
+            return "Les données n'ont pas été chargées : cette modification est refusée tant que le fichier randos.json n'est pas réparé."
+        }
+        return "L'enregistrement est bloqué : cette modification est refusée. Il faut libérer de la place ou vérifier que le dossier MesRandos est accessible, puis réessayer."
+    }
+
+    private func applyWithoutSaving(_ list: [Hike]) {
+        isApplyingWithoutSaving = true
+        hikes = list
+        isApplyingWithoutSaving = false
+    }
+
+    private func replaceHikes(_ list: [Hike]) -> Bool {
+        let wasBlocked = savingBlocked
+        savingBlocked = false
+        hikes = list
+        guard !writeFailed else {
+            savingBlocked = wasBlocked
+            errorMessage = nil
+            return false
+        }
+        return true
+    }
+
+    func retrySaving() {
+        guard writeFailed else { return }
+        writeFailed = false
+        save()
     }
 
     private func dailySnapshot() {
@@ -131,7 +181,13 @@ final class HikeStore: ObservableObject {
         guard !savingBlocked else {
             return "Sauvegarde impossible : les données ne sont pas chargées."
         }
-        save()
+        guard !writeFailed else {
+            return "Sauvegarde impossible : l'enregistrement est bloqué. Il faut libérer de la place ou vérifier que le dossier MesRandos est accessible, puis réessayer."
+        }
+        guard save() else {
+            errorMessage = nil
+            return "Sauvegarde impossible : l'enregistrement a échoué."
+        }
         let fm = FileManager.default
         let target = snapshotRoot.appendingPathComponent("randos-\(Date().fileStampText).json")
         try? fm.removeItem(at: target)
@@ -161,8 +217,7 @@ final class HikeStore: ObservableObject {
         guard backupCurrentFile(prefix: "randos.avant-restauration") else {
             return "Opération annulée : impossible de garder une copie de l'état actuel. Rien n'a été modifié."
         }
-        savingBlocked = false
-        hikes = h
+        guard replaceHikes(h) else { return Self.notSavedMessage }
         refreshSnapshots()
         return "Sauvegarde du \(s.label) restaurée : \(h.count) randonnée(s). L'état d'avant est gardé dans randos.avant-restauration-….json."
     }
@@ -260,12 +315,12 @@ final class HikeStore: ObservableObject {
         guard backupCurrentFile(prefix: "randos.avant-restauration") else {
             return "Opération annulée : impossible de garder une copie de l'état actuel. Rien n'a été modifié."
         }
+        
+        guard replaceHikes(plan.hikes) else { return Self.notSavedMessage }
 
         let addedMedia = mergeFolder(plan.contentRoot.appendingPathComponent("Medias"), into: mediaRoot)
         let addedGPX = mergeFolder(plan.contentRoot.appendingPathComponent("GPX"), into: gpxRoot)
 
-        savingBlocked = false
-        hikes = plan.hikes
         refreshSnapshots()
 
         return """
@@ -327,8 +382,7 @@ final class HikeStore: ObservableObject {
         guard backupCurrentFile(prefix: "randos.corrompu") else {
             return "Opération annulée : impossible de garder une copie du fichier abîmé. Rien n'a été modifié."
         }
-        savingBlocked = false
-        hikes = snap.hikes
+        guard replaceHikes(snap.hikes) else { return Self.notSavedMessage }
         return "Sauvegarde du \(snap.date) restaurée : \(snap.hikes.count) randonnée(s). Le fichier abîmé a été gardé (randos.corrompu-….json)."
     }
 
@@ -378,8 +432,7 @@ final class HikeStore: ObservableObject {
         guard !rebuilt.isEmpty else {
             return "Rien à reconstituer : aucun dossier dans Medias et aucun GPX dans GPX."
         }
-        savingBlocked = false
-        hikes = rebuilt
+        guard replaceHikes(rebuilt) else { return Self.notSavedMessage }
         return "\(rebuilt.count) randonnée(s) reconstituée(s) à partir des dossiers et des GPX. Météo, canton, cotation, accompagnants et remarques sont à refaire (cotation mise à T2 par défaut)."
     }
 
@@ -427,18 +480,19 @@ final class HikeStore: ObservableObject {
     }
 
     func delete(_ hike: Hike, trashFiles: Bool) {
-        if trashFiles {
-            let mediaFolder = folder(for: hike)
-            let folderShared = hikes.contains { $0.id != hike.id && folder(for: $0) == mediaFolder }
-            if !folderShared, FileManager.default.fileExists(atPath: mediaFolder.path) {
-                try? FileManager.default.trashItem(at: mediaFolder, resultingItemURL: nil)
-            }
-            let gpxShared = hikes.contains { $0.id != hike.id && $0.gpxFile == hike.gpxFile }
-            if let gpx = gpxURL(for: hike), !gpxShared {
-                try? FileManager.default.trashItem(at: gpx, resultingItemURL: nil)
-            }
-        }
         hikes.removeAll { $0.id == hike.id }
+        guard !hikes.contains(where: { $0.id == hike.id }) else { return }
+        guard trashFiles else { return }
+
+        let mediaFolder = folder(for: hike)
+        let folderShared = hikes.contains { folder(for: $0) == mediaFolder }
+        if !folderShared, FileManager.default.fileExists(atPath: mediaFolder.path) {
+            try? FileManager.default.trashItem(at: mediaFolder, resultingItemURL: nil)
+        }
+        let gpxShared = hikes.contains { $0.gpxFile == hike.gpxFile }
+        if let gpx = gpxURL(for: hike), !gpxShared {
+            try? FileManager.default.trashItem(at: gpx, resultingItemURL: nil)
+        }
     }
 
     // MARK: Médias

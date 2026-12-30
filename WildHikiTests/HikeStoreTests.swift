@@ -58,6 +58,8 @@ struct HikeStoreTests {
 
         store.hikes.append(hike("Ne doit pas être écrite"))
         #expect(try String(contentsOf: file, encoding: .utf8) == "ceci n'est pas du json")
+        #expect(store.hikes.isEmpty)
+        #expect(store.errorMessage != nil)
     }
 
     // MARK: Copies de sécurité
@@ -239,7 +241,7 @@ struct HikeStoreTests {
     
     // MARK: Échecs d'écriture
 
-    @Test func unEchecDEcritureEstSignale() throws {
+    @Test func unEchecDEcritureEstSignaleEtLeChangementAnnule() throws {
         let root = makeRoot()
         defer {
             try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
@@ -252,6 +254,99 @@ struct HikeStoreTests {
         store.hikes.append(hike("A"))
 
         #expect(store.errorMessage != nil)
+        #expect(store.writeFailed)
+        #expect(store.hikes.isEmpty)
+    }
+
+    @Test func apresUnEchecLesModificationsSontRefusees() throws {
+        let root = makeRoot()
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let store = HikeStore(root: root)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
+        store.hikes.append(hike("A"))
+        store.errorMessage = nil
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
+
+        store.hikes.append(hike("B"))
+
+        #expect(store.hikes.isEmpty)
+        #expect(store.errorMessage != nil)
+    }
+
+    @Test func reessayerDebloqueQuandLeProblemeEstResolu() throws {
+        let root = makeRoot()
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let store = HikeStore(root: root)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
+        store.hikes.append(hike("A"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
+
+        store.retrySaving()
+        store.hikes.append(hike("B"))
+
+        #expect(!store.writeFailed)
+        #expect(store.hikes.map(\.name) == ["B"])
+    }
+
+    @Test func reessayerEchoueTantQueLeProblemePersiste() throws {
+        let root = makeRoot()
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let store = HikeStore(root: root)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
+        store.hikes.append(hike("A"))
+
+        store.retrySaving()
+
+        #expect(store.writeFailed)
+    }
+
+    @Test func uneRestaurationEstRefuseeQuandLEnregistrementEstBloque() throws {
+        let root = makeRoot()
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let store = HikeStore(root: root)
+        store.hikes.append(hike("A"))
+        _ = store.snapshotNow()
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
+        store.hikes.append(hike("B"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
+        guard let snap = store.snapshots.first else {
+            Issue.record("Aucune copie trouvée")
+            return
+        }
+
+        let message = store.restoreSnapshot(snap)
+
+        #expect(message.hasPrefix("Opération annulée"))
+        #expect(store.hikes.map(\.name) == ["A"])
+    }
+
+    @Test func uneSuppressionEstRefuseeQuandLEnregistrementEchoue() throws {
+        let root = makeRoot()
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let store = HikeStore(root: root)
+        let a = hike("A")
+        store.hikes.append(a)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
+
+        store.delete(a, trashFiles: false)
+
+        #expect(store.hikes.count == 1)
+        #expect(store.errorMessage != nil)
     }
 
     @Test func uneEcritureReussieNeSignaleRien() {
@@ -260,5 +355,22 @@ struct HikeStoreTests {
         let store = HikeStore(root: root)
         store.hikes.append(hike("A"))
         #expect(store.errorMessage == nil)
+    }
+    
+    @Test func unLancementSansDroitDEcritureGardeLaListe() throws {
+        let root = makeRoot()
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let first = HikeStore(root: root)
+        first.hikes.append(hike("A"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
+
+        let store = HikeStore(root: root)
+
+        #expect(store.hikes.map(\.name) == ["A"])
+        #expect(store.errorMessage == nil)
+        #expect(store.writeFailed == false)
     }
 }
