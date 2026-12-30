@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 struct HikeFormView: View {
     @EnvironmentObject var store: HikeStore
     @State var hike: Hike
-    var onSave: (Hike) -> Void
+    var onSave: (Hike) -> Bool
     @Environment(\.dismiss) private var dismiss
     @State private var showDifficultyPicker = false
     @State private var suggestion: RouteData?
@@ -18,6 +18,7 @@ struct HikeFormView: View {
     @State private var mediaNotice: String?
     @State private var gpxNotice: String?
     @State private var originalFolder = ""
+    @State private var saveError: String?
 
     private var hours: Binding<Int> {
         Binding(get: { hike.durationMinutes / 60 },
@@ -64,6 +65,12 @@ struct HikeFormView: View {
             Button("Corriger", role: .cancel) {}
         } message: {
             Text(warnings.map { "• \($0)" }.joined(separator: "\n"))
+        }
+        .alert("Enregistrement impossible",
+               isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(saveError ?? "")
         }
     }
 
@@ -114,6 +121,7 @@ struct HikeFormView: View {
                 Spacer(minLength: 0)
                 Button("Choisir…") { pickGPX() }
                     .buttonStyle(.hover)
+                    .disabled(store.isReadOnly)
                 if !hike.gpxFile.isEmpty {
                     Button("Retirer") { hike.gpxFile = "" }
                         .buttonStyle(.hover)
@@ -349,7 +357,7 @@ struct HikeFormView: View {
                 Spacer()
                 Button("Ajouter…") { pickMedia() }
                     .buttonStyle(.hover)
-                    .disabled(!canAddMedia)
+                    .disabled(!canAddMedia || store.isReadOnly)
             }
             ZStack {
                 RoundedRectangle(cornerRadius: 10)
@@ -378,7 +386,7 @@ struct HikeFormView: View {
             }
             .frame(maxWidth: .infinity, minHeight: 70)
             .dropDestination(for: URL.self) { urls, _ in
-                guard canAddMedia else { return false }
+                guard canAddMedia, !store.isReadOnly else { return false }
                 addMedia(urls)
                 return true
             } isTargeted: { dropTargeted = $0 }
@@ -500,11 +508,21 @@ struct HikeFormView: View {
     }
 
     private func save() {
-        for url in toTrash { store.removeMedia(url) }
+        if store.writeFailed { store.retrySaving() }
         if hike.photoFolder.isEmpty {
             hike.photoFolder = Hike.suggestedFolder(date: hike.date, name: hike.name)
         }
-        onSave(hike)
+        guard !store.isReadOnly, onSave(hike) else {
+            let message = store.errorMessage
+                ?? "Les données ne sont pas chargées : l'enregistrement est impossible."
+            store.errorMessage = nil
+            Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                saveError = message
+            }
+            return
+        }
+        for url in toTrash { store.removeMedia(url) }
         dismiss()
     }
 
@@ -556,7 +574,7 @@ struct HikeFormView: View {
     }
 
     private func removeNow(_ url: URL) {
-        store.removeMedia(url)
+        guard store.removeMedia(url) else { return }
         let path = url.standardizedFileURL.path
         addedURLs.removeAll { $0.standardizedFileURL.path == path }
         if hike.coverFile == url.lastPathComponent { hike.coverFile = "" }

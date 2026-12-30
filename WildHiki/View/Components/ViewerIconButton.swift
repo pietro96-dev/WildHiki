@@ -9,6 +9,7 @@ struct ViewerIconButton: View {
     var onLight = false
     let action: () -> Void
     @State private var hovering = false
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
@@ -31,6 +32,7 @@ struct ViewerIconButton: View {
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: hovering)
         .help(help)
+        .opacity(isEnabled ? 1 : 0.4)
     }
 }
 

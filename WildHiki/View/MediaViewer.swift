@@ -3,6 +3,7 @@ import AVKit
 
 struct MediaViewer: View {
     @State private var model: MediaViewerModel
+    @EnvironmentObject var store: HikeStore
     @Binding var index: Int?
     @State private var confirmDelete = false
     let isCover: (URL) -> Bool
@@ -163,6 +164,7 @@ struct MediaViewer: View {
                     confirmDelete = true
                 }
                 .keyboardShortcut(.delete, modifiers: .command)
+                .disabled(store.isReadOnly)
 
                 Spacer()
 
@@ -178,6 +180,7 @@ struct MediaViewer: View {
                         ) {
                             onToggleCover(url)
                         }
+                        .disabled(store.isReadOnly)
                     }
 
                     ViewerIconButton(
@@ -263,7 +266,7 @@ struct MediaViewer: View {
     // MARK: Suppression
 
     private func deleteCurrent() {
-        guard url != nil else { return }
+        guard url != nil, !store.isReadOnly else { return }
         let old = index
         let newIndex = model.trashItem(at: current)
         index = newIndex

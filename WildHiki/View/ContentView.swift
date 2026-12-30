@@ -152,8 +152,9 @@ struct ContentView: View {
                         store.hikes[i] = saved
                     } else {
                         store.hikes.append(saved)
-                        select(saved.id)
+                        if !store.isReadOnly { select(saved.id) }
                     }
+                    return !store.isReadOnly
                 }
             }
             .sheet(isPresented: $showStats) { StatsView() }
@@ -231,7 +232,7 @@ struct ContentView: View {
     private var shortcuts: some View {
         Group {
             Button("Nouvelle randonnée") {
-                if editing == nil { editing = Hike() }
+                if editing == nil { startNew() }
             }
             .keyboardShortcut("n", modifiers: .command)
 
@@ -240,7 +241,7 @@ struct ContentView: View {
 
             Button("Modifier la randonnée") {
                 if editing == nil, let h = store.hikes.first(where: { $0.id == selection }) {
-                    editing = h
+                    startEdit(h)
                 }
             }
             .keyboardShortcut("e", modifiers: .command)
@@ -248,7 +249,7 @@ struct ContentView: View {
             Button("Supprimer la randonnée") {
                 if editing == nil, !searchFocused,
                    let h = store.hikes.first(where: { $0.id == selection }) {
-                    hikeToDelete = h
+                    askDelete(h)
                 }
             }
             .keyboardShortcut(.delete, modifiers: .command)
@@ -308,7 +309,7 @@ struct ContentView: View {
                 .id(hike.id)
                 .toolbar {
                     ToolbarItemGroup {
-                        Button { editing = hike } label: {
+                        Button { startEdit(hike) } label: {
                             Label("Modifier", systemImage: "pencil")
                         }
                         .labelStyle(.titleAndIcon)
@@ -324,7 +325,7 @@ struct ContentView: View {
                     ToolbarSpacer(.fixed)
 
                     ToolbarItem {
-                        Button { hikeToDelete = hike } label: {
+                        Button { askDelete(hike) } label: {
                             Label("Supprimer", systemImage: "trash")
                                 .hoverTint(.red)
                         }
@@ -357,8 +358,8 @@ struct ContentView: View {
                                 .listRowBackground(Color.clear)
                                 .listRowInsets(EdgeInsets(top: 1, leading: 8, bottom: 1, trailing: 8))
                                 .contextMenu {
-                                    Button("Modifier cette randonnée") { editing = hike }
-                                    Button("Supprimer…", role: .destructive) { hikeToDelete = hike }
+                                    Button("Modifier cette randonnée") { startEdit(hike) }
+                                    Button("Supprimer…", role: .destructive) { askDelete(hike) }
                                 }
                             }
                         }
@@ -381,7 +382,7 @@ struct ContentView: View {
             }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
-                if store.savingBlocked { lockBanner }
+                if store.isReadOnly { lockBanner }
                 filterBar
                 statusPicker
                 searchRow
@@ -392,7 +393,7 @@ struct ContentView: View {
         .background(SidebarCollapseFix())
         .toolbar {
             ToolbarItem {
-                Button { editing = Hike() } label: {
+                Button { startNew() } label: {
                     Label("Nouvelle randonnée", systemImage: "plus")
                 }
                 .labelStyle(.titleAndIcon)
@@ -409,7 +410,7 @@ struct ContentView: View {
             } description: {
                 Text("Ajoute ta première sortie, faite ou prévue.")
             } actions: {
-                Button("Nouvelle randonnée") { editing = Hike() }
+                Button("Nouvelle randonnée") { startNew() }
                     .buttonStyle(.borderedProminent)
             }
         } else if filtered.isEmpty {
@@ -460,9 +461,16 @@ struct ContentView: View {
     private var lockBanner: some View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-            Text("Données non chargées : rien n'est enregistré.").font(.caption)
+            Text(store.writeFailed
+                 ? "Enregistrement impossible : modifications bloquées."
+                 : "Données non chargées : rien n'est enregistré.")
+                .font(.caption)
             Spacer()
-            Button("Réparer…") { store.showRecoveryAlert() }.font(.caption)
+            if store.writeFailed {
+                Button("Réessayer") { store.retrySaving() }.font(.caption)
+            } else {
+                Button("Réparer…") { store.showRecoveryAlert() }.font(.caption)
+            }
         }
         .padding(.horizontal, 12).padding(.vertical, 6)
         .background(Color.orange.opacity(0.15))
@@ -537,7 +545,7 @@ struct ContentView: View {
                     Text("Aucune sauvegarde")
                 }
                 ForEach(store.snapshots) { s in
-                    Button("\(s.label) · \(s.count) randonnée(s)") { snapshotToRestore = s }
+                    Button("\(s.label) · \(s.count) randonnée(s)") { if store.canRestore() { snapshotToRestore = s } }
                 }
             }
             Button("Restaurer depuis un zip…", action: chooseZipForRestore)
@@ -590,6 +598,7 @@ struct ContentView: View {
     }
     
     private func chooseZipForRestore() {
+        guard store.canRestore() else { return }
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.zip]
         panel.allowsMultipleSelection = false
@@ -655,5 +664,20 @@ struct ContentView: View {
                 backupMessage = "Échec de la sauvegarde : \(error.localizedDescription)"
             }
         }
+    }
+    
+    private func startNew() {
+        guard store.canModify() else { return }
+        editing = Hike()
+    }
+
+    private func startEdit(_ hike: Hike) {
+        guard store.canModify() else { return }
+        editing = hike
+    }
+
+    private func askDelete(_ hike: Hike) {
+        guard store.canModify() else { return }
+        hikeToDelete = hike
     }
 }

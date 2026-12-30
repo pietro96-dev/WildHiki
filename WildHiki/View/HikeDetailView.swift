@@ -70,6 +70,7 @@ struct HikeDetailView: View {
             .padding()
         }
         .dropDestination(for: URL.self) { urls, _ in
+            guard store.canModify() else { return false }
             store.importMedia(urls, into: hike); reload(); return true
         }
         .onGeometryChange(for: Bool.self) { $0.size.width >= 780 } action: { isWide = $0 }
@@ -201,7 +202,7 @@ struct HikeDetailView: View {
                     Divider()
                 }
                 Button("Mettre à la corbeille", role: .destructive) {
-                    try? FileManager.default.trashItem(at: url, resultingItemURL: nil)
+                    guard store.removeMedia(url) else { return }
                     if hike.coverFile == name {
                         var h = hike
                         h.coverFile = ""
@@ -229,6 +230,7 @@ struct HikeDetailView: View {
     }
 
     private func addMedia() {
+        guard store.canModify() else { return }
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
