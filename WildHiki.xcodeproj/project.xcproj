@@ -32,6 +32,7 @@
           "exclusions": [
             "DataFormatTests.swift",
             "GPXLoaderTests.swift",
+            "HikePDFTests.swift",
             "HikeStoreTests.swift",
             "Support/TestSupport.swift",
           ],
@@ -40,6 +41,7 @@
           "inclusions": [
             "DataFormatTests.swift",
             "GPXLoaderTests.swift",
+            "HikePDFTests.swift",
             "HikeStoreTests.swift",
             "Support/TestSupport.swift",
           ],
