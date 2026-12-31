@@ -126,12 +126,19 @@ enum HikePDF {
         return data
     }
     
-    private static func mapImage(coords: [CLLocationCoordinate2D], outW: Int, outH: Int,
-                                 color: NSColor) async -> (NSImage?, Int) {
-        guard coords.count > 1 else { return (nil, 0) }
+    struct MapLayout {
+        let zoom: Int
+        let originX: Double
+        let originY: Double
+        let tileXs: ClosedRange<Int>
+        let tileYs: ClosedRange<Int>
+    }
+    
+    static func mapLayout(coords: [CLLocationCoordinate2D], outW: Int, outH: Int) -> MapLayout? {
+        guard coords.count > 1 else { return nil }
         let norm = coords.map { mercator($0, zoom: 0) }
         guard let minX = norm.map(\.x).min(), let maxX = norm.map(\.x).max(),
-              let minY = norm.map(\.y).min(), let maxY = norm.map(\.y).max() else { return (nil, 0) }
+              let minY = norm.map(\.y).min(), let maxY = norm.map(\.y).max() else { return nil }
         
         var z = 17
         while z > 5 {
@@ -139,8 +146,7 @@ enum HikePDF {
             if (maxX - minX) * s * 1.15 <= Double(outW), (maxY - minY) * s * 1.15 <= Double(outH) { break }
             z -= 1
         }
-        let zoom = z
-        let scale = pow(2.0, Double(zoom))
+        let scale = pow(2.0, Double(z))
         let originX = (minX + maxX) / 2 * scale - Double(outW) / 2
         let originY = (minY + maxY) / 2 * scale - Double(outH) / 2
         let maxTile = Int(scale) - 1
@@ -149,13 +155,21 @@ enum HikePDF {
         let x1 = min(maxTile, Int(floor((originX + Double(outW)) / 256)))
         let y0 = max(0, Int(floor(originY / 256)))
         let y1 = min(maxTile, Int(floor((originY + Double(outH)) / 256)))
-        guard x0 <= x1, y0 <= y1 else { return (nil, 0) }
+        guard x0 <= x1, y0 <= y1 else { return nil }
+        return MapLayout(zoom: z, originX: originX, originY: originY,
+                         tileXs: x0...x1, tileYs: y0...y1)
+    }
+    
+    private static func mapImage(coords: [CLLocationCoordinate2D], outW: Int, outH: Int,
+                                 color: NSColor) async -> (NSImage?, Int) {
+        guard let layout = mapLayout(coords: coords, outW: outW, outH: outH) else { return (nil, 0) }
+        let zoom = layout.zoom
         
         var datas: [(Int, Int, Data)] = []
         var missing = 0
         await withTaskGroup(of: (Int, Int, Data?).self) { group in
-            for tx in x0...x1 {
-                for ty in y0...y1 {
+            for tx in layout.tileXs {
+                for ty in layout.tileYs {
                     group.addTask { (tx, ty, await HikePDF.fetchTile(z: zoom, x: tx, y: ty)) }
                 }
             }
@@ -164,32 +178,42 @@ enum HikePDF {
             }
         }
         guard !datas.isEmpty else { return (nil, missing) }
-        
-        guard let rep = NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: outW, pixelsHigh: outH,
-            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
-              let gctx = NSGraphicsContext(bitmapImageRep: rep) else { return (nil, 0) }
+        guard let image = drawMap(tiles: datas, coords: coords, layout: layout,
+                                  outW: outW, outH: outH, color: color) else { return (nil, 0) }
+        return (image, missing)
+    }
+    
+    static func drawMap(tiles: [(Int, Int, Data)], coords: [CLLocationCoordinate2D], layout: MapLayout,
+                        outW: Int, outH: Int, color: NSColor) -> NSImage? {
+        guard coords.count > 1,
+              let rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: outW, pixelsHigh: outH,
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+              let gctx = NSGraphicsContext(bitmapImageRep: rep) else { return nil }
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = gctx
         defer { NSGraphicsContext.restoreGraphicsState() }
         
+        let zoom = layout.zoom
+        let originX = layout.originX
+        let originY = layout.originY
         let H = Double(outH)
         NSColor(white: 0.88, alpha: 1).setFill()
         NSRect(x: 0, y: 0, width: CGFloat(outW), height: CGFloat(outH)).fill()
-
-        for (tx, ty, d) in datas {
+        
+        for (tx, ty, d) in tiles {
             guard let img = NSImage(data: d) else { continue }
             let rx = Double(tx * 256) - originX
             let ry = H - (Double((ty + 1) * 256) - originY)
             img.draw(in: NSRect(x: rx, y: ry, width: 256, height: 256))
         }
-
+        
         func point(_ c: CLLocationCoordinate2D) -> NSPoint {
             let m = mercator(c, zoom: zoom)
             return NSPoint(x: m.x - originX, y: H - (m.y - originY))
         }
-
+        
         let path = NSBezierPath()
         path.move(to: point(coords[0]))
         let step = max(1, coords.count / 2000)
@@ -205,7 +229,7 @@ enum HikePDF {
         color.setStroke()
         path.lineWidth = 4.5
         path.stroke()
-
+        
         func dot(_ p: NSPoint, _ color: NSColor) {
             let r: CGFloat = 10
             NSColor.white.setFill()
@@ -219,7 +243,7 @@ enum HikePDF {
             .distance(from: CLLocation(latitude: last.latitude, longitude: last.longitude))
         if gap >= 100 { dot(point(last), NSColor(white: 0.15, alpha: 1)) }
         dot(point(first), NSColor(red: 0.15, green: 0.7, blue: 0.3, alpha: 1))
-
+        
         let attrs: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.darkGray
         ]
@@ -231,7 +255,7 @@ enum HikePDF {
         
         let image = NSImage(size: NSSize(width: outW, height: outH))
         image.addRepresentation(rep)
-        return (image, missing)
+        return image
     }
 }
 
