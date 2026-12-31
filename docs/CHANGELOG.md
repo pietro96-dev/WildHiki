@@ -1,3 +1,26 @@
+## [1.3.0] - 2026-12-31
+
+### Ajouté
+- Sauvegardes : un message de progression s'affiche pendant la création d'un zip, la lecture d'un zip et les restaurations.
+
+### Bugs corrigés
+- Enregistrement : quand la liste ne peut pas être écrite (disque plein, dossier inaccessible), la modification est annulée, un message prévient et un bouton « Réessayer » apparaît. Tant que le problème dure, l'interface bloque les modifications.
+- Enregistrement : les imports de photos et de GPX, la mise à la corbeille et les autres modifications sont refusés tant que l'enregistrement est bloqué.
+- Corbeille : les droits d'écriture sont vérifiés avant de supprimer une randonnée ou un média. En cas d'échec, un message le signale et la randonnée n'est pas supprimée.
+- Import de médias et de GPX : les droits d'écriture sont vérifiés avant la copie, et un fichier partiel est supprimé après une copie échouée.
+- Copies automatiques : les 7 dernières sont gardées, un échec de copie est signalé, et les copies orphelines et les collisions de noms sont évitées.
+- Restauration : elle est annulée si la copie de l'état actuel échoue. Les médias et les GPX sont déplacés au lieu d'être copiés, et les fichiers non restaurés sont signalés.
+- Sauvegarde complète : un zip ne peut plus être enregistré dans le dossier des données, et un zip existant n'est remplacé qu'une fois le nouveau terminé.
+- Sauvegardes : les boutons et raccourcis qui modifient les randonnées sont désactivés pendant une sauvegarde ou une restauration.
+- Fenêtre : le menu Fichier ne propose plus d'ouvrir une seconde fenêtre WildHiki, et ⌘N ne l'ouvre plus pendant une sauvegarde.
+- Médias : un nom de dossier de photos réduit à « . » ou « .. » ne peut plus viser les dossiers Medias ou MesRandos.
+- Export PDF : la carte (fond swisstopo, tracé, points de départ et d'arrivée, mention © swisstopo) est de nouveau dessinée ; elle restait vide dans la version 1.2.2.
+
+### Modifié
+- Sauvegardes : la sauvegarde manuelle de la liste seule est retirée du menu ; les copies automatiques et la sauvegarde complète en zip remplacent cette fonction.
+- Code : `HikeStore` est découpé en `Backup.swift`, `Recovery.swift` et `MediaMetadata.swift`, et le dossier de données du store peut être choisi (utile pour les tests).
+- Code : `removeMedia` réutilise `checkTrashable`, et les messages et liaisons des alertes sont regroupés.
+
 ## [1.2.2] - 2026-12-29
 
 ### Bugs corrigés
