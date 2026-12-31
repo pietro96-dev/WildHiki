@@ -159,6 +159,9 @@ struct ContentView: View {
                 Text(recoveryText(issue))
             }
             .navigationTitle("")
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                if store.dailySnapshot() { store.refreshSnapshots() }
+            }
             .background(shortcuts)
             .sheet(item: $editing) { hike in
                 HikeFormView(hike: hike) { saved in

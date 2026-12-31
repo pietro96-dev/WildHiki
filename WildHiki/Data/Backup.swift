@@ -26,23 +26,28 @@ extension HikeStore {
     
     private static let dailyCopiesToKeep = 7
     
-    func dailySnapshot() {
+    @discardableResult
+    func dailySnapshot() -> Bool {
+        guard !savingBlocked else { return false }
         let fm = FileManager.default
-        guard fm.fileExists(atPath: dataURL.path) else { return }
+        guard fm.fileExists(atPath: dataURL.path) else { return false }
         let target = snapshotRoot.appendingPathComponent("randos-\(Date().fileDayText).json")
         let hasValidCopy = (try? Data(contentsOf: target)).flatMap(Self.decode) != nil
+        var created = false
         if !hasValidCopy {
             try? fm.removeItem(at: target)
             do {
                 try fm.copyItem(at: dataURL, to: target)
+                created = true
             } catch {
                 errorMessage = "La copie automatique du jour n'a pas pu être créée : \(error.localizedDescription)"
-                return
+                return false
             }
         }
         for old in snapshotFiles().filter({ !$0.manual }).dropFirst(Self.dailyCopiesToKeep) {
             try? fm.removeItem(at: old.url)
         }
+        return created
     }
     
     func snapshotFiles() -> [(url: URL, date: Date, manual: Bool)] {
