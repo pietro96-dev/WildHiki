@@ -201,7 +201,9 @@ struct HikeFormView: View {
             }
             field("Canton") { TextField("Ex. Vaud", text: $hike.canton).formField() }
             field("Départ") { TextField("lat, lon", text: $hike.start).formField() }
+            coordinateHelp(hike.start, isStart: true)
             field("Arrivée") { TextField("lat, lon", text: $hike.end).formField() }
+            coordinateHelp(hike.end, isStart: false)
         }
     }
     
@@ -494,6 +496,18 @@ struct HikeFormView: View {
             Text(label).foregroundStyle(.secondary)
                 .frame(width: 110, alignment: .leading)
             content()
+        }
+    }
+    
+    @ViewBuilder
+    private func coordinateHelp(_ text: String, isStart: Bool) -> some View {
+        if !text.trimmingCharacters(in: .whitespaces).isEmpty, coordinate(from: text) == nil {
+            field("") {
+                Text("Coordonnées non reconnues. Format attendu : latitude, longitude, par exemple 46.901500, 6.784891. Les décimales s'écrivent avec un point ou une virgule."
+                     + (isStart ? " Sans fichier GPX, la randonnée n'apparaît pas sur la carte globale." : ""))
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
         }
     }
     
