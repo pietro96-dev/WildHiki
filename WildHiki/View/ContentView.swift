@@ -53,6 +53,7 @@ struct ContentView: View {
     @State private var showMap = false
     @FocusState private var listFocused: Bool
     @State private var pdfHike: Hike?
+    @State private var busyMessage: String?
     
     // MARK: Données filtrées
     
@@ -121,16 +122,37 @@ struct ContentView: View {
     
     var body: some View {
         splitView
+            .overlay {
+                if let busyMessage {
+                    ZStack {
+                        Color.black.opacity(0.15)
+                        VStack(spacing: 12) {
+                            ProgressView()
+                            Text(busyMessage)
+                                .font(.callout)
+                        }
+                        .padding(24)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .transition(.opacity)
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: busyMessage)
             .alert("Fichier de données illisible",
                    isPresented: $store.recovery.isPresent(),
                    presenting: store.recovery) { issue in
                 if let d = issue.snapshotDate {
                     Button("Restaurer la sauvegarde du \(d)") {
-                        announce(store.restoreLatestSnapshot())
+                        runRestore("Restauration en cours…") { store.restoreLatestSnapshot() }
                     }
                 }
                 Button("Reconstituer depuis GPX et médias") {
-                    Task { announce(await store.reconstructFromFiles()) }
+                    Task {
+                        busyMessage = "Reconstitution en cours…"
+                        let message = await store.reconstructFromFiles()
+                        busyMessage = nil
+                        announce(message)
+                    }
                 }
                 Button("Ne rien faire", role: .cancel) {}
             } message: { issue in
@@ -195,7 +217,7 @@ struct ContentView: View {
                 presenting: snapshotToRestore
             ) { s in
                 Button("Restaurer la sauvegarde du \(s.label)", role: .destructive) {
-                    announce(store.restoreSnapshot(s))
+                    runRestore("Restauration en cours…") { store.restoreSnapshot(s) }
                 }
                 Button("Annuler", role: .cancel) {}
             } message: { s in
@@ -205,7 +227,7 @@ struct ContentView: View {
                    isPresented: $zipPlan.isPresent(),
                    presenting: zipPlan) { plan in
                 Button("Restaurer", role: .destructive) {
-                    announce(store.applyZipRestore(plan))
+                    runRestore("Restauration en cours…") { store.applyZipRestore(plan) }
                 }
                 Button("Annuler", role: .cancel) { store.discardZipRestore(plan) }
             } message: { plan in
@@ -219,6 +241,7 @@ struct ContentView: View {
                 if editing == nil { startNew() }
             }
             .keyboardShortcut("n", modifiers: .command)
+            .disabled(isBusy)
             
             Button("Rechercher") { searchFocused = true }
                 .keyboardShortcut("f", modifiers: .command)
@@ -229,6 +252,7 @@ struct ContentView: View {
                 }
             }
             .keyboardShortcut("e", modifiers: .command)
+            .disabled(isBusy)
             
             Button("Supprimer la randonnée") {
                 if editing == nil, !searchFocused,
@@ -237,6 +261,7 @@ struct ContentView: View {
                 }
             }
             .keyboardShortcut(.delete, modifiers: .command)
+            .disabled(isBusy)
         }
         .opacity(0)
         .frame(width: 0, height: 0)
@@ -251,6 +276,16 @@ struct ContentView: View {
         }
         t += "La reconstitution ne retrouve que le nom, la date, le dossier photos et les valeurs du GPX. Météo, canton, cotation et remarques seront à refaire."
         return t
+    }
+    
+    private func runRestore(_ text: String, _ work: @escaping () -> String) {
+        busyMessage = text
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            let result = work()
+            busyMessage = nil
+            announce(result)
+        }
     }
     
     private func announce(_ message: String) {
@@ -290,7 +325,7 @@ struct ContentView: View {
                         Button { startPDF(hike) } label: {
                             Label("Exporter en PDF", systemImage: "doc.richtext")
                         }
-                        .disabled(isExportingPDF)
+                        .disabled(isExportingPDF || isBusy)
                         .help("Exporter cette randonnée en PDF")
                     }
                     
@@ -533,9 +568,12 @@ struct ContentView: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
+        .disabled(isBusy)
         .hoverHighlight()
         .help("Sauvegardes et dossier des données")
     }
+    
+    private var isBusy: Bool { busyMessage != nil }
     
     // MARK: Actions
     
@@ -570,7 +608,9 @@ struct ContentView: View {
         panel.canChooseDirectories = false
         panel.message = "Choisis une sauvegarde complète de WildHiki (.zip)"
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        busyMessage = "Lecture de la sauvegarde…"
         Task {
+            defer { busyMessage = nil }
             do {
                 zipPlan = try await store.prepareZipRestore(url)
             } catch {
@@ -622,10 +662,12 @@ struct ContentView: View {
             backupMessage = "Choisis un emplacement en dehors du dossier MesRandos : la sauvegarde ne peut pas être enregistrée à l'intérieur d'elle-même."
             return
         }
+        busyMessage = "Création de la sauvegarde…"
         Task {
             let result = await Task.detached(priority: .userInitiated) {
                 Result { try HikeStore.makeZip(of: src, to: dest) }
             }.value
+            busyMessage = nil
             switch result {
             case .success:
                 backupMessage = "Sauvegarde créée : \(dest.lastPathComponent)"
@@ -636,17 +678,17 @@ struct ContentView: View {
     }
     
     private func startNew() {
-        guard store.canModify() else { return }
+        guard !isBusy, store.canModify() else { return }
         editing = Hike()
     }
     
     private func startEdit(_ hike: Hike) {
-        guard store.canModify() else { return }
+        guard !isBusy, store.canModify() else { return }
         editing = hike
     }
     
     private func askDelete(_ hike: Hike) {
-        guard store.canModify() else { return }
+        guard !isBusy, store.canModify() else { return }
         hikeToDelete = hike
     }
 }
