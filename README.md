@@ -31,7 +31,7 @@ Application macOS native, écrite en SwiftUI, qui sert de carnet personnel de ra
 - Recherche, tri, filtres (statut, cotation CAS, canton) et regroupement par année.
 - Navigation au clavier dans la liste et interface harmonisée sur un thème vert (liste, fiche, formulaire, bilan).
 - Bilan statistique et export PDF d'une randonnée (infos, carte swisstopo, profil, remarque et photos au choix).
-- Copies automatiques de la liste (les 7 dernières), sauvegarde complète et restauration par zip, reconstitution en cas de fichier illisible.
+- Enregistrement protégé : si le fichier ne peut pas être écrit, la modification est annulée et signalée. Copies automatiques de la liste (les 7 dernières), sauvegarde complète et restauration par zip, reconstitution en cas de fichier illisible.
 - Aide intégrée en français.
 
 ## Technologies
@@ -39,6 +39,7 @@ Application macOS native, écrite en SwiftUI, qui sert de carnet personnel de ra
 - Swift et SwiftUI, sans bibliothèque tierce.
 - Persistance locale en JSON, avec un store partagé (`ObservableObject`) et une architecture de type MVVM léger.
 - Cartes swisstopo (tuiles WMTS) et MapKit.
+- Tests unitaires avec Swift Testing.
 
 ## Prérequis
 
@@ -62,7 +63,7 @@ Le dépôt ne contient aucune donnée de randonnée, à part l'exemple de PDF et
 
 ## Documentation
 
-- [Documentation technique](docs/DOCUMENTATION_TECHNIQUE.md) : architecture, modèle de données, fonctionnement des cartes, du PDF et des sauvegardes, règles à ne pas casser.
+- [Documentation technique](docs/DOCUMENTATION_TECHNIQUE.md) : architecture, modèle de données, fonctionnement des cartes, du PDF, des sauvegardes et des tests, règles à ne pas casser.
 - [Recettes](docs/RECETTES.md) : faire évoluer l'application, conventions Git, publier une version, liste de contrôle.
 - [Créer et installer l'application](docs/CREER_APP.md) : compilation, emballage et installation.
 - [Historique des versions](docs/CHANGELOG.md) : ce qui change à chaque version.
@@ -72,9 +73,10 @@ Le dépôt ne contient aucune donnée de randonnée, à part l'exemple de PDF et
 ```
 WildHiki/
 ├── Model/ Modèle Hike, cotation CAS, lecture GPX
-├── Data/ Store, cache des tracés, génération du PDF, chargement des images et métadonnées
+├── Data/ HikeStore (avec Backup et Recovery), cache des tracés, génération du PDF, chargement des images et métadonnées
 └── View/ Vues SwiftUI (liste, fiche, formulaire, cartes, visionneuse, bilan, aide)
     └── Components/ Composants réutilisables (survols, tuiles, indicateurs, champs)
+WildHikiTests/ Tests unitaires (store, GPX, format des données)
 ```
 
 ## Utilisation de l'IA dans ce projet
