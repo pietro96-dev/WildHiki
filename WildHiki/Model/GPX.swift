@@ -138,10 +138,16 @@ nonisolated enum GPXLoader {
     }
     
     private final class Delegate: NSObject, XMLParserDelegate {
-        var points: [GPXPoint] = []
-        private var inPoint = false
+        private enum Kind { case track, route }
+        
+        private var trackPoints: [GPXPoint] = []
+        private var routePoints: [GPXPoint] = []
+        private var current: Kind?
         private var captureTag: String?
         private var buffer = ""
+        
+        /// Si le fichier contient une trace et une route, seule la trace est utilisée.
+        var points: [GPXPoint] { trackPoints.count > 1 ? trackPoints : routePoints }
         
         private let isoFrac: ISO8601DateFormatter = {
             let f = ISO8601DateFormatter()
@@ -154,6 +160,14 @@ nonisolated enum GPXLoader {
             (name.split(separator: ":").last.map(String.init) ?? name).lowercased()
         }
         
+        private func updateLast(_ change: (inout GPXPoint) -> Void) {
+            switch current {
+            case .track where !trackPoints.isEmpty: change(&trackPoints[trackPoints.count - 1])
+            case .route where !routePoints.isEmpty: change(&routePoints[routePoints.count - 1])
+            default: break
+            }
+        }
+        
         func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?,
                     qualifiedName: String?, attributes: [String: String] = [:]) {
             let t = tag(name)
@@ -162,10 +176,16 @@ nonisolated enum GPXLoader {
                 guard let lat = attrs["lat"].flatMap({ Double($0.replacingOccurrences(of: ",", with: ".")) }),
                       let lon = attrs["lon"].flatMap({ Double($0.replacingOccurrences(of: ",", with: ".")) })
                         else { return }
-                points.append(GPXPoint(coord: CLLocationCoordinate2D(latitude: lat, longitude: lon),
-                                       ele: nil, time: nil))
-                inPoint = true
-            } else if inPoint, t == "ele" || t == "time" {
+                let point = GPXPoint(coord: CLLocationCoordinate2D(latitude: lat, longitude: lon),
+                                     ele: nil, time: nil)
+                if t == "trkpt" {
+                    trackPoints.append(point)
+                    current = .track
+                } else {
+                    routePoints.append(point)
+                    current = .route
+                }
+            } else if current != nil, t == "ele" || t == "time" {
                 captureTag = t
                 buffer = ""
             }
@@ -180,16 +200,15 @@ nonisolated enum GPXLoader {
             let t = tag(name)
             if let cap = captureTag, cap == t {
                 let text = buffer.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !points.isEmpty {
-                    if cap == "ele", let v = Double(text) {
-                        points[points.count - 1].ele = v
-                    } else if cap == "time" {
-                        points[points.count - 1].time = isoFrac.date(from: text) ?? isoPlain.date(from: text)
-                    }
+                if cap == "ele", let v = Double(text) {
+                    updateLast { $0.ele = v }
+                } else if cap == "time" {
+                    let date = isoFrac.date(from: text) ?? isoPlain.date(from: text)
+                    updateLast { $0.time = date }
                 }
                 captureTag = nil
             }
-            if t == "trkpt" || t == "rtept" { inPoint = false }
+            if t == "trkpt" || t == "rtept" { current = nil }
         }
     }
 }
