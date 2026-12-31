@@ -44,8 +44,24 @@ Application macOS native, écrite en SwiftUI, qui sert de carnet personnel de ra
 ## Prérequis
 
 - macOS 26 (cible de déploiement du projet).
-- Xcode 26 ou plus récent.
+- Xcode 26 ou plus récent, seulement pour compiler l'app soi-même.
 - Une connexion Internet pour les cartes swisstopo et la carte du PDF.
+
+## Installer l'application
+
+Pour utiliser WildHiki sans Xcode, télécharge l'app prête à l'emploi.
+
+1. Ouvre la [dernière version](https://github.com/pietro96-dev/WildHiki/releases/latest) et télécharge le fichier `.zip` de la section « Assets ».
+2. Double-clique sur le zip pour obtenir `WildHiki.app`.
+3. Glisse `WildHiki.app` dans le dossier **Applications**.
+4. Ouvre l'app. macOS la refuse la première fois, car elle n'est pas notarisée : va dans **Réglages Système > Confidentialité et sécurité**, puis clique sur **Ouvrir quand même**.
+5. Autorise l'accès au dossier **Documents** quand macOS le demande : l'app y enregistre ses données dans `~/Documents/MesRandos/`.
+
+Ces deux étapes (blocage au premier lancement et accès à Documents) ne se produisent qu'une fois.
+
+**Mise à jour.** Télécharge le nouveau zip et remplace `WildHiki.app` dans **Applications**. Les données dans `~/Documents/MesRandos/` ne sont pas touchées. Avant une mise à jour, tu peux exporter une sauvegarde complète en zip depuis le menu des sauvegardes de l'app.
+
+**Désinstaller.** Mets `WildHiki.app` à la corbeille. Tes randonnées restent dans `~/Documents/MesRandos/` : supprime ce dossier seulement si tu veux tout effacer.
 
 ## Compiler et lancer
 
