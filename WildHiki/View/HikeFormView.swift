@@ -19,7 +19,7 @@ struct HikeFormView: View {
     @State private var gpxNotice: String?
     @State private var originalFolder = ""
     @State private var saveError: String?
-
+    
     private var hours: Binding<Int> {
         Binding(get: { hike.durationMinutes / 60 },
                 set: { hike.durationMinutes = max($0, 0) * 60 + hike.durationMinutes % 60 })
@@ -28,7 +28,7 @@ struct HikeFormView: View {
         Binding(get: { hike.durationMinutes % 60 },
                 set: { hike.durationMinutes = (hike.durationMinutes / 60) * 60 + min(max($0, 0), 59) })
     }
-
+    
     var body: some View {
         VStack(spacing: 0) {
             titleBar
@@ -73,9 +73,9 @@ struct HikeFormView: View {
             Text(saveError ?? "")
         }
     }
-
+    
     // MARK: En-tête et boutons
-
+    
     private var titleBar: some View {
         HStack {
             Image(systemName: "mountain.2.fill").font(.title2).foregroundStyle(.tint)
@@ -85,7 +85,7 @@ struct HikeFormView: View {
         }
         .padding(.horizontal, 20).padding(.vertical, 14)
     }
-
+    
     private var buttonBar: some View {
         HStack {
             if hike.name.isEmpty {
@@ -109,9 +109,9 @@ struct HikeFormView: View {
         }
         .padding(14)
     }
-
+    
     // MARK: Cartes
-
+    
     private var gpxCard: some View {
         card("Fichier GPX", icon: "doc.text") {
             HStack {
@@ -137,7 +137,7 @@ struct HikeFormView: View {
             if suggestionDiffers, let s = suggestion { suggestionBanner(s) }
         }
     }
-
+    
     private func suggestionBanner(_ s: RouteData) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
@@ -148,7 +148,7 @@ struct HikeFormView: View {
                     Text(s.durationMinutes == nil
                          ? "Appliquer remplace les valeurs saisies ci-dessous."
                          : "Appliquer remplace les valeurs saisies. La durée est le temps total du GPX, pauses comprises.")
-                        .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button("Appliquer") { applySuggestion() }
@@ -170,7 +170,7 @@ struct HikeFormView: View {
         .background(HoverTheme.color.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(HoverTheme.color.opacity(0.25)))
     }
-
+    
     private func suggestionItems(_ s: RouteData) -> [(icon: String, text: String)] {
         var items: [(icon: String, text: String)] = [
             ("point.topleft.down.to.point.bottomright.curvepath",
@@ -184,7 +184,7 @@ struct HikeFormView: View {
         items.append(("mappin.and.ellipse", "Départ et arrivée"))
         return items
     }
-
+    
     private var routeCard: some View {
         card("Itinéraire", icon: "map") {
             field("Sommet") { TextField("Nom du sommet / itinéraire", text: $hike.name).formField() }
@@ -200,7 +200,7 @@ struct HikeFormView: View {
             field("Arrivée") { TextField("lat, lon", text: $hike.end).formField() }
         }
     }
-
+    
     private var effortCard: some View {
         card("Effort", icon: "figure.hiking") {
             HStack(spacing: 8) {
@@ -208,7 +208,7 @@ struct HikeFormView: View {
                 Text("Échelle CAS").font(.caption).foregroundStyle(.secondary)
                 Spacer()
             }
-
+            
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                 EditTile(icon: "point.topleft.down.to.point.bottomright.curvepath", label: "Distance", color: .blue) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -248,7 +248,7 @@ struct HikeFormView: View {
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
-
+    
     private var difficultyButton: some View {
         Button { showDifficultyPicker = true } label: {
             HStack(spacing: 6) {
@@ -281,7 +281,7 @@ struct HikeFormView: View {
             .padding(12)
         }
     }
-
+    
     private var conditionsCard: some View {
         card("Conditions", icon: "cloud.sun") {
             field("Météo") { TextField("Ex. 20°C / soleil", text: $hike.weather).formField() }
@@ -325,7 +325,7 @@ struct HikeFormView: View {
             }
         }
     }
-
+    
     private var filesCard: some View {
         card("Photos et sources", icon: "folder") {
             field("Dossier photos") {
@@ -341,15 +341,15 @@ struct HikeFormView: View {
             field("Topo / source") { TextField("Lien ou référence", text: $hike.topoSource).formField() }
         }
     }
-
+    
     private var canAddMedia: Bool {
         !hike.name.trimmingCharacters(in: .whitespaces).isEmpty || !hike.photoFolder.isEmpty
     }
-
+    
     private var mediaZone: some View {
         let coverName = (!hike.coverFile.isEmpty && media.contains { $0.lastPathComponent == hike.coverFile })
-            ? hike.coverFile
-            : media.first?.lastPathComponent
+        ? hike.coverFile
+        : media.first?.lastPathComponent
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Photos et vidéos").font(.subheadline.bold())
@@ -369,8 +369,8 @@ struct HikeFormView: View {
                     VStack(spacing: 6) {
                         Image(systemName: "square.and.arrow.down.on.square").font(.title2)
                         Text(canAddMedia ? "Glisse ici tes photos et vidéos"
-                                         : "Renseigne d'abord le nom de la randonnée")
-                            .font(.caption)
+                             : "Renseigne d'abord le nom de la randonnée")
+                        .font(.caption)
                     }
                     .foregroundStyle(.secondary)
                     .padding(.vertical, 18)
@@ -381,7 +381,7 @@ struct HikeFormView: View {
                             mediaTile(url, coverName: coverName)
                         }
                     }
-                    .padding(8)
+                              .padding(8)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 70)
@@ -401,7 +401,7 @@ struct HikeFormView: View {
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
-
+    
     private func mediaTile(_ url: URL, coverName: String?) -> some View {
         let name = url.lastPathComponent
         let isImage = imageExtensions.contains(url.pathExtension.lowercased())
@@ -437,7 +437,7 @@ struct HikeFormView: View {
             }
             .help(name)
     }
-
+    
     @FocusState private var remarkFocused: Bool
     
     private var remarkCard: some View {
@@ -462,9 +462,9 @@ struct HikeFormView: View {
                     .strokeBorder(remarkFocused ? HoverTheme.color : Color.clear, lineWidth: 1.5))
         }
     }
-
+    
     // MARK: Briques
-
+    
     private func card<Content: View>(_ title: String, icon: String,
                                      @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -483,7 +483,7 @@ struct HikeFormView: View {
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.08)))
     }
-
+    
     private func field<Content: View>(_ label: String,
                                       @ViewBuilder content: () -> Content) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -492,7 +492,7 @@ struct HikeFormView: View {
             content()
         }
     }
-
+    
     // MARK: Logique
     
     private var warnings: [String] {
@@ -506,7 +506,7 @@ struct HikeFormView: View {
         }
         return w
     }
-
+    
     private func save() {
         if store.writeFailed { store.retrySaving() }
         if hike.photoFolder.isEmpty {
@@ -519,24 +519,24 @@ struct HikeFormView: View {
         for url in toTrash { store.removeMedia(url) }
         dismiss()
     }
-
+    
     private func reportSaveError() {
         let message = store.errorMessage
-            ?? "Les données ne sont pas chargées : l'enregistrement est impossible."
+        ?? "Les données ne sont pas chargées : l'enregistrement est impossible."
         store.errorMessage = nil
         Task {
             try? await Task.sleep(for: .milliseconds(400))
             saveError = message
         }
     }
-
+    
     private var companionSuggestions: [String] {
         let all = store.hikes.map(\.companions).filter { !$0.isEmpty }
         let counts = Dictionary(grouping: all, by: { $0 }).mapValues { $0.count }
         return counts.sorted {
             $0.value != $1.value
-                ? $0.value > $1.value
-                : $0.key.localizedStandardCompare($1.key) == .orderedAscending
+            ? $0.value > $1.value
+            : $0.key.localizedStandardCompare($1.key) == .orderedAscending
         }
         .prefix(6).map { $0.key }
     }
@@ -546,7 +546,7 @@ struct HikeFormView: View {
         media = store.mediaFiles(for: hike)
             .filter { !hidden.contains($0.standardizedFileURL.path) }
     }
-
+    
     private func pickMedia() {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
@@ -554,7 +554,7 @@ struct HikeFormView: View {
         panel.allowedContentTypes = [.image, .movie]
         if panel.runModal() == .OK { addMedia(panel.urls) }
     }
-
+    
     private func addMedia(_ urls: [URL]) {
         guard canAddMedia else { return }
         if hike.photoFolder.isEmpty {
@@ -570,7 +570,7 @@ struct HikeFormView: View {
         }
         refreshMedia()
     }
-
+    
     private func requestRemove(_ url: URL) {
         let path = url.standardizedFileURL.path
         if addedURLs.contains(where: { $0.standardizedFileURL.path == path }) {
@@ -581,7 +581,7 @@ struct HikeFormView: View {
             refreshMedia()
         }
     }
-
+    
     private func removeNow(_ url: URL) {
         guard store.removeMedia(url) else {
             mediaNotice = store.errorMessage
@@ -593,7 +593,7 @@ struct HikeFormView: View {
         if hike.coverFile == url.lastPathComponent { hike.coverFile = "" }
         refreshMedia()
     }
-
+    
     private func addWeather(_ word: String) {
         let t = hike.weather.trimmingCharacters(in: .whitespaces)
         if t.isEmpty {
@@ -602,7 +602,7 @@ struct HikeFormView: View {
             hike.weather = t + "/" + word
         }
     }
-
+    
     private func loadSuggestion() async {
         guard let url = store.gpxURL(for: hike) else { suggestion = nil; return }
         let result = await Task.detached(priority: .userInitiated) {
@@ -610,9 +610,9 @@ struct HikeFormView: View {
         }.value
         suggestion = result.error == nil ? result : nil
     }
-
+    
     private func roundedKm(_ s: RouteData) -> Double { (s.totalKm * 100).rounded() / 100 }
-
+    
     private func applySuggestion() {
         guard let s = suggestion, let first = s.coords.first, let last = s.coords.last else { return }
         hike.start = coordText(first)
@@ -624,7 +624,7 @@ struct HikeFormView: View {
         }
         if let m = s.durationMinutes { hike.durationMinutes = m }
     }
-
+    
     private var suggestionDiffers: Bool {
         guard let s = suggestion, let first = s.coords.first, let last = s.coords.last else { return false }
         if abs(hike.distanceKm - roundedKm(s)) > 0.005 { return true }
@@ -634,7 +634,7 @@ struct HikeFormView: View {
         if let m = s.durationMinutes, m != hike.durationMinutes { return true }
         return false
     }
-
+    
     private func suggestionSummary(_ s: RouteData) -> String {
         var parts = ["\(numberText(roundedKm(s), maxDecimals: 2)) km"]
         if !s.profile.isEmpty {
@@ -646,7 +646,7 @@ struct HikeFormView: View {
         parts.append("départ et arrivée")
         return parts.joined(separator: " · ")
     }
-
+    
     private func pickGPX() {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = false
@@ -664,7 +664,7 @@ struct HikeFormView: View {
             }
         }
     }
-
+    
     private func addBullet() {
         if hike.remark.isEmpty || hike.remark.hasSuffix("\n") {
             hike.remark += "• "
@@ -672,7 +672,7 @@ struct HikeFormView: View {
             hike.remark += "\n• "
         }
     }
-
+    
     private func continueBullet(_ old: String, _ new: String) {
         guard new.count > old.count else { return }
         if new.hasSuffix("\n") {
@@ -696,7 +696,7 @@ struct FormMediaThumb: View {
     let url: URL
     var size: CGFloat = 84
     @State private var image: NSImage?
-
+    
     var body: some View {
         ZStack {
             Color.gray.opacity(0.15)
@@ -716,7 +716,7 @@ struct FormMediaThumb: View {
             if let cg { image = NSImage(cgImage: cg, size: .zero) }
         }
     }
-
+    
     nonisolated private static func makeThumb(_ url: URL) -> CGImage? {
         guard imageExtensions.contains(url.pathExtension.lowercased()),
               let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
@@ -734,7 +734,7 @@ struct DecimalField: View {
     var maxDecimals = 2
     @State private var text = ""
     @FocusState private var focused: Bool
-
+    
     var body: some View {
         TextField("0", text: $text)
             .focused($focused)
@@ -752,7 +752,7 @@ struct DecimalField: View {
                 }
             }
     }
-
+    
     private func parse(_ s: String) -> Double? {
         let cleaned = s.replacingOccurrences(of: ",", with: ".")
             .filter { "0123456789.-".contains($0) }
@@ -760,12 +760,12 @@ struct DecimalField: View {
         guard cleaned.filter({ $0 == "." }).count <= 1 else { return nil }
         return Double(cleaned)
     }
-
+    
     private func rounded(_ v: Double) -> Double {
         let factor = pow(10, Double(maxDecimals))
         return (v * factor).rounded() / factor
     }
-
+    
     private func format(_ v: Double) -> String {
         v.formatted(.number.grouping(.never)
             .precision(.fractionLength(0...maxDecimals)).locale(appLocale))
@@ -777,7 +777,7 @@ struct EditTile<Content: View>: View {
     let label: String
     var color: Color = HoverTheme.color
     @ViewBuilder var content: Content
-
+    
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
@@ -800,7 +800,7 @@ struct EditTile<Content: View>: View {
 struct DateField: View {
     @Binding var date: Date
     @State private var show = false
-
+    
     var body: some View {
         Button { show = true } label: {
             HStack {

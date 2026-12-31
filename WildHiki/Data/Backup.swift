@@ -21,11 +21,11 @@ struct RestoreError: LocalizedError {
 }
 
 extension HikeStore {
-
+    
     // MARK: Copies automatiques
-
+    
     private static let dailyCopiesToKeep = 7
-
+    
     func dailySnapshot() {
         let fm = FileManager.default
         guard fm.fileExists(atPath: dataURL.path) else { return }
@@ -44,7 +44,7 @@ extension HikeStore {
             try? fm.removeItem(at: old.url)
         }
     }
-
+    
     func snapshotFiles() -> [(url: URL, date: Date, manual: Bool)] {
         let day = posixFormatter("yyyy-MM-dd")
         let full = posixFormatter("yyyy-MM-dd-HHmmss")
@@ -61,14 +61,14 @@ extension HikeStore {
         }
         .sorted { $0.date > $1.date }
     }
-
+    
     static func snapshotLabel(date: Date, manual: Bool) -> String {
         if manual { return date.shortDateTimeText }
         return "\(date.shortText) (auto)"
     }
-
+    
     // MARK: Restauration
-
+    
     func restoreSnapshot(_ s: SnapshotInfo) -> String {
         guard let data = try? Data(contentsOf: s.url), let h = Self.decode(data) else {
             return "Cette sauvegarde est illisible."
@@ -77,14 +77,14 @@ extension HikeStore {
         refreshSnapshots()
         return "Sauvegarde du \(s.label) restaurée : \(h.count) randonnée(s). L'état d'avant est gardé dans randos.avant-restauration-….json."
     }
-
+    
     private func backupCurrentFile(prefix: String) -> Bool {
         let fm = FileManager.default
         guard fm.fileExists(atPath: dataURL.path) else { return true }
         let copy = uniqueURL(for: "\(prefix)-\(Date().fileStampText).json", in: root)
         return (try? fm.copyItem(at: dataURL, to: copy)) != nil
     }
-
+    
     /// Remplace la liste après avoir gardé une copie du fichier actuel.
     /// Renvoie nil en cas de succès, sinon le message à afficher (rien n'a été modifié).
     func replaceKeepingCopy(_ list: [Hike], prefix: String) -> String? {
@@ -94,9 +94,9 @@ extension HikeStore {
         }
         return replaceHikes(list) ? nil : Self.notSavedMessage
     }
-
+    
     // MARK: Zip complet
-
+    
     nonisolated private static func unzip(_ zip: URL, to dest: URL) throws {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
@@ -112,7 +112,7 @@ extension HikeStore {
             throw RestoreError(message: msg.isEmpty ? "Décompression impossible." : msg)
         }
     }
-
+    
     private static func findContentRoot(in dir: URL) -> URL? {
         let fm = FileManager.default
         if fm.fileExists(atPath: dir.appendingPathComponent("randos.json").path) { return dir }
@@ -120,10 +120,10 @@ extension HikeStore {
                                                 options: [.skipsHiddenFiles])) ?? []
         return subs.first {
             $0.lastPathComponent != "__MACOSX"
-                && fm.fileExists(atPath: $0.appendingPathComponent("randos.json").path)
+            && fm.fileExists(atPath: $0.appendingPathComponent("randos.json").path)
         }
     }
-
+    
     func prepareZipRestore(_ zip: URL) async throws -> ZipRestorePlan {
         let fm = FileManager.default
         let tmp = fm.temporaryDirectory
@@ -133,7 +133,7 @@ extension HikeStore {
             try await Task.detached(priority: .userInitiated) {
                 try Self.unzip(zip, to: tmp)
             }.value
-
+            
             guard let content = Self.findContentRoot(in: tmp) else {
                 throw RestoreError(message: "Ce zip ne contient pas de fichier randos.json : ce n'est pas une sauvegarde complète de WildHiki.")
             }
@@ -156,28 +156,28 @@ extension HikeStore {
             throw error
         }
     }
-
+    
     func discardZipRestore(_ plan: ZipRestorePlan) {
         try? FileManager.default.removeItem(at: plan.tempDir)
     }
-
+    
     func applyZipRestore(_ plan: ZipRestorePlan) -> String {
         let fm = FileManager.default
         defer { try? fm.removeItem(at: plan.tempDir) }
-
+        
         if let failure = replaceKeepingCopy(plan.hikes, prefix: "randos.avant-restauration") { return failure }
-
+        
         var failed = 0
         let addedMedia = mergeFolder(plan.contentRoot.appendingPathComponent("Medias"), into: mediaRoot, failed: &failed)
         let addedGPX = mergeFolder(plan.contentRoot.appendingPathComponent("GPX"), into: gpxRoot, failed: &failed)
-
+        
         refreshSnapshots()
-
+        
         var message = """
         Restauration terminée : \(plan.hikes.count) randonnée(s) rechargée(s).
-
+        
         Fichiers ajoutés depuis le zip : \(addedMedia) photo(s)/vidéo(s) et \(addedGPX) GPX manquants. Les fichiers déjà présents n'ont pas été touchés.
-
+        
         L'ancienne liste est gardée dans randos.avant-restauration-….json (dossier MesRandos).
         """
         if failed > 0 {
@@ -185,7 +185,7 @@ extension HikeStore {
         }
         return message
     }
-
+    
     private func mergeFolder(_ src: URL, into dst: URL, failed: inout Int) -> Int {
         let fm = FileManager.default
         guard fm.fileExists(atPath: src.path) else { return 0 }
@@ -208,9 +208,9 @@ extension HikeStore {
         }
         return added
     }
-
+    
     // MARK: Export
-
+    
     nonisolated static func makeZip(of folder: URL, to dest: URL) throws {
         var coordError: NSError?
         var outcome: Result<Void, Error> = .failure(CocoaError(.fileWriteUnknown))

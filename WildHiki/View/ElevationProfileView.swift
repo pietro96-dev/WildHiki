@@ -4,14 +4,14 @@ import Charts
 struct ElevationProfileView: View {
     let points: [ProfilePoint]
     @Binding var hover: ProfilePoint?
-
+    
     var body: some View {
         let lo = points.map(\.ele).min() ?? 0
         let hi = points.map(\.ele).max() ?? 1
         let pad = max(30, (hi - lo) * 0.18)
         let padBottom = max(60, (hi - lo) * 0.35)
         let maxKm = max(points.last?.km ?? 1, 0.1)
-
+        
         Chart {
             ForEach(points) { p in
                 AreaMark(x: .value("km", p.km),
@@ -115,7 +115,7 @@ struct ElevationProfileView: View {
         .background(color.opacity(0.18), in: Capsule())
         .background(.regularMaterial, in: Capsule())
     }
-
+    
     private func hoverText(_ h: ProfilePoint) -> String {
         var s = "\(numberText(h.km, maxDecimals: 1)) km · \(metersText(h.ele))"
         if let t = h.time {

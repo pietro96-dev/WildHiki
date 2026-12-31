@@ -53,15 +53,15 @@ struct ContentView: View {
     @State private var showMap = false
     @FocusState private var listFocused: Bool
     @State private var pdfHike: Hike?
-
+    
     // MARK: Données filtrées
-
+    
     private var allCantons: [String] { Set(store.hikes.flatMap(\.cantons)).sorted() }
-
+    
     private var isFiltered: Bool {
         difficultyFilter != nil || cantonFilter != nil
     }
-
+    
     private func matches(_ h: Hike) -> Bool {
         if !search.isEmpty {
             let inName = h.name.localizedCaseInsensitiveContains(search)
@@ -80,9 +80,9 @@ struct ContentView: View {
         if let c = cantonFilter, !h.cantons.contains(c) { return false }
         return true
     }
-
+    
     private var filtered: [Hike] { store.hikes.filter(matches) }
-
+    
     private func sorted(_ list: [Hike]) -> [Hike] {
         switch sort {
         case .dateDesc: return list.sorted { $0.date > $1.date }
@@ -93,14 +93,14 @@ struct ContentView: View {
         case .name: return list.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         }
     }
-
+    
     private var groups: [HikeGroup] {
         var result: [HikeGroup] = []
         let planned = filtered.filter { $0.isPlanned }.sorted { $0.date < $1.date }
         if !planned.isEmpty {
             result.append(HikeGroup(id: "planned", title: "Prévues", hikes: planned))
         }
-
+        
         let done = filtered.filter { !$0.isPlanned }
         if sort == .dateDesc || sort == .dateAsc {
             let cal = Calendar.current
@@ -116,9 +116,9 @@ struct ContentView: View {
         }
         return result
     }
-
+    
     // MARK: Vue
-
+    
     var body: some View {
         splitView
             .alert("Fichier de données illisible",
@@ -219,10 +219,10 @@ struct ContentView: View {
                 if editing == nil { startNew() }
             }
             .keyboardShortcut("n", modifiers: .command)
-
+            
             Button("Rechercher") { searchFocused = true }
                 .keyboardShortcut("f", modifiers: .command)
-
+            
             Button("Modifier la randonnée") {
                 if editing == nil, let h = store.hikes.first(where: { $0.id == selection }) {
                     startEdit(h)
@@ -241,7 +241,7 @@ struct ContentView: View {
         .opacity(0)
         .frame(width: 0, height: 0)
     }
-
+    
     private func recoveryText(_ issue: RecoveryIssue) -> String {
         var t = "randos.json ne peut pas être lu. Il n'a pas été modifié et rien ne sera écrasé sans ton accord.\n\n"
         if let d = issue.snapshotDate {
@@ -264,7 +264,7 @@ struct ContentView: View {
         guard store.delete(hike, trashFiles: trashFiles) else { return }
         if selection == hike.id { selection = nil }
     }
-
+    
     private var splitView: some View {
         NavigationSplitView {
             sidebar
@@ -273,7 +273,7 @@ struct ContentView: View {
                 .frame(minWidth: 380)
         }
     }
-
+    
     @ViewBuilder
     private var detailView: some View {
         if let hike = store.hikes.first(where: { $0.id == selection }) {
@@ -286,16 +286,16 @@ struct ContentView: View {
                         }
                         .labelStyle(.titleAndIcon)
                         .help("Modifier cette randonnée (⌘E)")
-
+                        
                         Button { startPDF(hike) } label: {
                             Label("Exporter en PDF", systemImage: "doc.richtext")
                         }
                         .disabled(isExportingPDF)
                         .help("Exporter cette randonnée en PDF")
                     }
-
+                    
                     ToolbarSpacer(.fixed)
-
+                    
                     ToolbarItem {
                         Button { askDelete(hike) } label: {
                             Label("Supprimer", systemImage: "trash")
@@ -312,46 +312,46 @@ struct ContentView: View {
             )
         }
     }
-
+    
     private var sidebar: some View {
         ScrollViewReader { proxy in
-                List {
-                    ForEach(groups) { group in
-                        Section(group.title) {
-                            ForEach(group.hikes) { hike in
-                                Button {
-                                    selection = hike.id
-                                    listFocused = true
-                                } label: {
-                                    HikeRow(hike: hike, isSelected: selection == hike.id)
-                                }
-                                .buttonStyle(.plain)
-                                .id(hike.id)
-                                .listRowBackground(Color.clear)
-                                .listRowInsets(EdgeInsets(top: 1, leading: 8, bottom: 1, trailing: 8))
-                                .contextMenu {
-                                    Button("Modifier cette randonnée") { startEdit(hike) }
-                                    Button("Supprimer…", role: .destructive) { askDelete(hike) }
-                                }
+            List {
+                ForEach(groups) { group in
+                    Section(group.title) {
+                        ForEach(group.hikes) { hike in
+                            Button {
+                                selection = hike.id
+                                listFocused = true
+                            } label: {
+                                HikeRow(hike: hike, isSelected: selection == hike.id)
+                            }
+                            .buttonStyle(.plain)
+                            .id(hike.id)
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets(top: 1, leading: 8, bottom: 1, trailing: 8))
+                            .contextMenu {
+                                Button("Modifier cette randonnée") { startEdit(hike) }
+                                Button("Supprimer…", role: .destructive) { askDelete(hike) }
                             }
                         }
                     }
                 }
-                .listStyle(.sidebar)
-                .focusable()
-                .focused($listFocused)
-                .focusEffectDisabled()
-                .onMoveCommand { direction in
-                    switch direction {
-                    case .up: moveSelection(by: -1)
-                    case .down: moveSelection(by: 1)
-                    default: break
-                    }
-                }
-                .onChange(of: selection) { _, newValue in
-                    if let newValue { proxy.scrollTo(newValue) }
+            }
+            .listStyle(.sidebar)
+            .focusable()
+            .focused($listFocused)
+            .focusEffectDisabled()
+            .onMoveCommand { direction in
+                switch direction {
+                case .up: moveSelection(by: -1)
+                case .down: moveSelection(by: 1)
+                default: break
                 }
             }
+            .onChange(of: selection) { _, newValue in
+                if let newValue { proxy.scrollTo(newValue) }
+            }
+        }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
                 if store.isReadOnly { lockBanner }
@@ -373,7 +373,7 @@ struct ContentView: View {
             }
         }
     }
-
+    
     @ViewBuilder
     private var emptyOverlay: some View {
         if store.hikes.isEmpty {
@@ -436,7 +436,7 @@ struct ContentView: View {
             Text(store.writeFailed
                  ? "Enregistrement impossible : modifications bloquées."
                  : "Données non chargées : rien n'est enregistré.")
-                .font(.caption)
+            .font(.caption)
             Spacer()
             if store.writeFailed {
                 Button("Réessayer") { store.retrySaving() }.font(.caption)
@@ -453,7 +453,7 @@ struct ContentView: View {
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
     }
-
+    
     private var filterBar: some View {
         HStack(spacing: 8) {
             Menu {
@@ -482,14 +482,14 @@ struct ContentView: View {
             } label: {
                 Label("Trier et filtrer",
                       systemImage: isFiltered ? "line.3.horizontal.decrease.circle.fill"
-                                              : "line.3.horizontal.decrease.circle")
+                      : "line.3.horizontal.decrease.circle")
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
             .hoverHighlight()
-
+            
             Spacer()
-
+            
             Text("\(filtered.count) / \(store.hikes.count)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -500,7 +500,7 @@ struct ContentView: View {
             .buttonStyle(.borderless)
             .help("Bilan : statistiques de tes randonnées")
             .hoverHighlight()
-
+            
             backupMenu
         }
         .padding(.horizontal, 12)
@@ -526,7 +526,7 @@ struct ContentView: View {
             }
             Divider()
             Text(store.snapshots.first.map { "Dernière copie automatique : \($0.label)" }
-                    ?? "Aucune copie automatique")
+                 ?? "Aucune copie automatique")
         } label: {
             Image(systemName: "externaldrive")
         }
@@ -536,7 +536,7 @@ struct ContentView: View {
         .hoverHighlight()
         .help("Sauvegardes et dossier des données")
     }
-
+    
     // MARK: Actions
     
     private func clearFilters() {
@@ -545,7 +545,7 @@ struct ContentView: View {
         difficultyFilter = nil
         cantonFilter = nil
     }
-
+    
     private func select(_ id: Hike.ID) {
         if !filtered.contains(where: { $0.id == id }) { clearFilters() }
         selection = id
@@ -586,7 +586,7 @@ struct ContentView: View {
             pdfHike = hike
         }
     }
-
+    
     private func exportPDF(_ hike: Hike, photos: [URL]) {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.pdf]
@@ -595,7 +595,7 @@ struct ContentView: View {
             .replacingOccurrences(of: ":", with: "-")
         panel.nameFieldStringValue = "\(base).pdf"
         guard panel.runModal() == .OK, let url = panel.url else { return }
-
+        
         isExportingPDF = true
         Task {
             let outcome = await HikePDF.export(hike: hike, store: store, to: url, photos: photos)
@@ -610,13 +610,13 @@ struct ContentView: View {
             }
         }
     }
-
+    
     private func exportBackup() {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "MesRandos-sauvegarde-\(Date().fileDayText).zip"
         panel.allowedContentTypes = [.zip]
         guard panel.runModal() == .OK, let dest = panel.url else { return }
-
+        
         let src = store.root
         guard !dest.standardizedFileURL.path.hasPrefix(src.standardizedFileURL.path + "/") else {
             backupMessage = "Choisis un emplacement en dehors du dossier MesRandos : la sauvegarde ne peut pas être enregistrée à l'intérieur d'elle-même."
@@ -639,12 +639,12 @@ struct ContentView: View {
         guard store.canModify() else { return }
         editing = Hike()
     }
-
+    
     private func startEdit(_ hike: Hike) {
         guard store.canModify() else { return }
         editing = hike
     }
-
+    
     private func askDelete(_ hike: Hike) {
         guard store.canModify() else { return }
         hikeToDelete = hike

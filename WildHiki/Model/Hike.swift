@@ -24,9 +24,9 @@ struct Hike: Identifiable, Codable, Hashable {
     var isPlanned = false
     var coverFile = ""
     var marmots = false
-
+    
     init() {}
-
+    
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
@@ -50,23 +50,23 @@ struct Hike: Identifiable, Codable, Hashable {
         coverFile = try c.decodeIfPresent(String.self, forKey: .coverFile) ?? ""
         marmots = try c.decodeIfPresent(Bool.self, forKey: .marmots) ?? false
     }
-
+    
     var durationText: String { durationString(durationMinutes) }
-
+    
     var cantons: [String] {
         canton.split(separator: "/").map { String($0).trimmingCharacters(in: .whitespaces) }
     }
-
+    
     var topLevel: Int { Cotation.level(difficulty) }
-
+    
     var weatherKind: Weather { Weather.guess(from: weather) }
     var weatherIcon: String { weatherKind.icon }
-
+    
     static func safeFolderName(_ text: String) -> String {
         text.replacingOccurrences(of: "/", with: "-")
             .replacingOccurrences(of: ":", with: "-")
     }
-
+    
     static func suggestedFolder(date: Date, name: String) -> String {
         "\(date.fileDayText) - \(safeFolderName(name))"
     }

@@ -15,7 +15,7 @@ final class RouteCasing: MKPolyline {}
 final class HoverMapView: MKMapView {
     var onMove: ((CGPoint?) -> Void)?
     private var area: NSTrackingArea?
-
+    
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let area { removeTrackingArea(area) }
@@ -25,12 +25,12 @@ final class HoverMapView: MKMapView {
         addTrackingArea(a)
         area = a
     }
-
+    
     override func mouseMoved(with event: NSEvent) {
         super.mouseMoved(with: event)
         onMove?(convert(event.locationInWindow, from: nil))
     }
-
+    
     override func mouseExited(with event: NSEvent) {
         super.mouseExited(with: event)
         onMove?(nil)
@@ -98,9 +98,9 @@ struct RouteMapView: NSViewRepresentable {
     var summitLabel: String? = nil
     var profile: [ProfilePoint] = []
     var onHover: ((ProfilePoint?) -> Void)? = nil
-
+    
     func makeCoordinator() -> Coordinator { Coordinator() }
-
+    
     func makeNSView(context: Context) -> MKMapView {
         let map = HoverMapView()
         let coordinator = context.coordinator
@@ -111,30 +111,30 @@ struct RouteMapView: NSViewRepresentable {
         }
         return map
     }
-
+    
     func updateNSView(_ map: MKMapView, context: Context) {
         let c = context.coordinator
         c.profile = profile
         c.onHover = onHover
         c.lineColor = lineColor
         c.emphasized = emphasized
-
+        
         let signature = "\(coordinates.count)-\(coordinates.first?.latitude ?? 0)-\(coordinates.last?.longitude ?? 0)"
         let marksSignature = kmMarks.map { String($0.km) }.joined(separator: ",")
-
+        
         if c.signature != signature, coordinates.count > 1 {
             c.signature = signature
             c.marksSignature = nil
             map.removeOverlays(map.overlays.filter { $0 is MKPolyline })
             map.removeAnnotations(map.annotations.filter { !(($0 as? RouteAnnotation)?.isCursor ?? false) })
-
+            
             let line = MKPolyline(coordinates: coordinates, count: coordinates.count)
             if emphasized {
                 map.addOverlay(RouteCasing(coordinates: coordinates, count: coordinates.count),
                                level: .aboveLabels)
             }
             map.addOverlay(line, level: .aboveLabels)
-
+            
             let first = coordinates.first!, last = coordinates.last!
             let gap = CLLocation(latitude: first.latitude, longitude: first.longitude)
                 .distance(from: CLLocation(latitude: last.latitude, longitude: last.longitude))
@@ -153,11 +153,11 @@ struct RouteMapView: NSViewRepresentable {
                 a.labelText = text; pins.append(a)
             }
             map.addAnnotations(pins)
-
+            
             c.rect = line.boundingMapRect
             c.fit(map, animated: false)
         }
-
+        
         if c.marksSignature != marksSignature {
             c.marksSignature = marksSignature
             map.removeAnnotations(map.annotations.filter { ($0 as? RouteAnnotation)?.isKm ?? false })
@@ -169,21 +169,21 @@ struct RouteMapView: NSViewRepresentable {
             }
             map.addAnnotations(marks)
         }
-
+        
         if c.style != style { c.applyStyle(style, on: map) }
-
+        
         if c.recenterValue != recenter {
             c.recenterValue = recenter
             c.fit(map, animated: true)
         }
-
+        
         if let h = highlight {
             if let cur = c.cursor {
                 cur.coordinate = h
                 if cur.labelText != highlightLabel {
                     cur.labelText = highlightLabel
                     map.view(for: cur)?.image = highlightLabel.map { labeledDotImage($0, color: .systemBlue) }
-                        ?? Coordinator.dot
+                    ?? Coordinator.dot
                 }
             } else {
                 let a = RouteAnnotation(); a.kind = .cursor; a.coordinate = h
@@ -196,7 +196,7 @@ struct RouteMapView: NSViewRepresentable {
             c.cursor = nil
         }
     }
-
+    
     final class Coordinator: NSObject, MKMapViewDelegate {
         var signature = ""
         var marksSignature: String?
@@ -209,19 +209,19 @@ struct RouteMapView: NSViewRepresentable {
         var lineColor: NSColor = .systemRed
         var emphasized = false
         private var lastHoverID: Int?
-
+        
         func fit(_ map: MKMapView, animated: Bool) {
             guard !rect.isNull else { return }
             map.setVisibleMapRect(rect,
                                   edgePadding: NSEdgeInsets(top: 40, left: 30, bottom: 30, right: 50),
                                   animated: animated)
         }
-
+        
         func applyStyle(_ style: RouteMapStyle, on map: MKMapView) {
             self.style = style
             style.apply(to: map)
         }
-
+        
         func handleMove(_ point: CGPoint?, map: MKMapView) {
             var best: ProfilePoint?
             if let point, !profile.isEmpty {
@@ -240,7 +240,7 @@ struct RouteMapView: NSViewRepresentable {
                 onHover?(best)
             }
         }
-
+        
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let tile = overlay as? MKTileOverlay { return MKTileOverlayRenderer(tileOverlay: tile) }
             guard let line = overlay as? MKPolyline else { return MKOverlayRenderer(overlay: overlay) }
@@ -256,7 +256,7 @@ struct RouteMapView: NSViewRepresentable {
             }
             return r
         }
-
+        
         static let dot = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
             NSColor.white.setFill()
             NSBezierPath(ovalIn: rect).fill()
@@ -264,26 +264,26 @@ struct RouteMapView: NSViewRepresentable {
             NSBezierPath(ovalIn: rect.insetBy(dx: 3, dy: 3)).fill()
             return true
         }
-
+        
         private static var kmImages: [String: NSImage] = [:]
-
+        
         static func kmImage(_ km: Int, time: String?) -> NSImage {
             let key = "\(km)|\(time ?? "")"
             if let cached = kmImages[key] { return cached }
-
+            
             func attrs() -> (km: [NSAttributedString.Key: Any], time: [NSAttributedString.Key: Any]) {
                 ([.font: NSFont.systemFont(ofSize: 10, weight: .bold),
                   .foregroundColor: NSColor.darkGray],
                  [.font: NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .medium),
                   .foregroundColor: NSColor.gray])
             }
-
+            
             let a = attrs()
             let kmSize = ("\(km) km" as NSString).size(withAttributes: a.km)
             let timeSize = time.map { ($0 as NSString).size(withAttributes: a.time) } ?? .zero
             let size = NSSize(width: ceil(max(kmSize.width, timeSize.width)) + 12,
                               height: time == nil ? 17 : 32)
-
+            
             let image = NSImage(size: size, flipped: false) { rect in
                 let a = attrs()
                 let path = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 8, yRadius: 8)
@@ -292,7 +292,7 @@ struct RouteMapView: NSViewRepresentable {
                 NSColor.systemRed.withAlphaComponent(0.8).setStroke()
                 path.lineWidth = 1
                 path.stroke()
-
+                
                 let kmLabel = "\(km) km" as NSString
                 let ks = kmLabel.size(withAttributes: a.km)
                 if let time {
@@ -313,44 +313,44 @@ struct RouteMapView: NSViewRepresentable {
             kmImages[key] = image
             return image
         }
-
+        
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             guard let a = annotation as? RouteAnnotation else { return nil }
-
+            
             switch a.kind {
             case .cursor:
                 let v = mapView.dequeueReusableAnnotationView(withIdentifier: "cursor")
-                    ?? MKAnnotationView(annotation: a, reuseIdentifier: "cursor")
+                ?? MKAnnotationView(annotation: a, reuseIdentifier: "cursor")
                 v.annotation = a
                 v.image = a.labelText.map { labeledDotImage($0, color: .systemBlue) } ?? Self.dot
                 v.displayPriority = .required
                 v.zPriority = .max
                 v.canShowCallout = false
                 return v
-
+                
             case .summit:
                 let v = mapView.dequeueReusableAnnotationView(withIdentifier: "summit")
-                    ?? MKAnnotationView(annotation: a, reuseIdentifier: "summit")
+                ?? MKAnnotationView(annotation: a, reuseIdentifier: "summit")
                 v.annotation = a
                 v.image = labeledDotImage(a.labelText ?? "", color: .systemRed)
                 v.displayPriority = .defaultHigh
                 v.collisionMode = .rectangle
                 v.canShowCallout = false
                 return v
-
+                
             case .km(let n):
                 let v = mapView.dequeueReusableAnnotationView(withIdentifier: "km")
-                    ?? MKAnnotationView(annotation: a, reuseIdentifier: "km")
+                ?? MKAnnotationView(annotation: a, reuseIdentifier: "km")
                 v.annotation = a
                 v.image = Self.kmImage(n, time: a.timeText)
                 v.canShowCallout = false
                 v.displayPriority = .defaultLow
                 v.collisionMode = .rectangle
                 return v
-
+                
             default:
                 let v = (mapView.dequeueReusableAnnotationView(withIdentifier: "pin") as? MKMarkerAnnotationView)
-                    ?? MKMarkerAnnotationView(annotation: a, reuseIdentifier: "pin")
+                ?? MKMarkerAnnotationView(annotation: a, reuseIdentifier: "pin")
                 v.annotation = a
                 v.glyphText = nil
                 v.canShowCallout = true

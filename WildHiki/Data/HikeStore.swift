@@ -22,7 +22,7 @@ final class HikeStore: ObservableObject {
             }
         }
     }
-
+    
     var isReadOnly: Bool { savingBlocked || writeFailed }
     @Published var recovery: RecoveryIssue?
     @Published var errorMessage: String?
@@ -34,15 +34,15 @@ final class HikeStore: ObservableObject {
     
     // Nom historique conservé volontairement : changer ce nom ferait perdre l'accès aux données existantes.
     nonisolated static var defaultRoot: URL {
-            FileManager.default
-                .urls(for: .documentDirectory, in: .userDomainMask)[0]
-                .appendingPathComponent("MesRandos")
+        FileManager.default
+            .urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("MesRandos")
     }
     var mediaRoot: URL { root.appendingPathComponent("Medias") }
     var gpxRoot: URL { root.appendingPathComponent("GPX") }
     var snapshotRoot: URL { root.appendingPathComponent("Sauvegardes") }
     var dataURL: URL { root.appendingPathComponent("randos.json") }
-
+    
     init(root: URL = HikeStore.defaultRoot) {
         self.root = root
         let fm = FileManager.default
@@ -52,9 +52,9 @@ final class HikeStore: ObservableObject {
         if load() { dailySnapshot() }
         refreshSnapshots()
     }
-
+    
     // MARK: Données
-
+    
     @discardableResult
     private func load() -> Bool {
         guard FileManager.default.fileExists(atPath: dataURL.path) else { return true }
@@ -66,13 +66,13 @@ final class HikeStore: ObservableObject {
         applyWithoutSaving(h)
         return true
     }
-
+    
     static func decode(_ data: Data) -> [Hike]? {
         let dec = JSONDecoder()
         dec.dateDecodingStrategy = .iso8601
         return try? dec.decode([Hike].self, from: data)
     }
-
+    
     @discardableResult
     private func save() -> Bool {
         guard !savingBlocked else { return false }
@@ -91,20 +91,20 @@ final class HikeStore: ObservableObject {
     }
     
     static let notSavedMessage = "Opération annulée : les données n'ont pas pu être enregistrées. Rien n'a été modifié."
-
+    
     private var readOnlyMessage: String {
         if writeFailed {
             return "L'enregistrement est bloqué : cette modification est refusée. Il faut libérer de la place ou vérifier que le dossier MesRandos est accessible, puis réessayer."
         }
         return "Les données n'ont pas été chargées : cette modification est refusée tant que le fichier randos.json n'est pas réparé."
     }
-
+    
     private func applyWithoutSaving(_ list: [Hike]) {
         isApplyingWithoutSaving = true
         hikes = list
         isApplyingWithoutSaving = false
     }
-
+    
     func replaceHikes(_ list: [Hike]) -> Bool {
         let wasBlocked = savingBlocked
         savingBlocked = false
@@ -116,7 +116,7 @@ final class HikeStore: ObservableObject {
         }
         return true
     }
-
+    
     func retrySaving() {
         guard writeFailed else { return }
         writeFailed = false
@@ -128,7 +128,7 @@ final class HikeStore: ObservableObject {
         errorMessage = readOnlyMessage
         return false
     }
-
+    
     func canRestore() -> Bool {
         guard writeFailed else { return true }
         errorMessage = readOnlyMessage
@@ -148,7 +148,7 @@ final class HikeStore: ObservableObject {
         errorMessage = "« \(blocked.lastPathComponent) » ne peut pas être mis à la corbeille : le dossier n'est pas accessible en écriture."
         return false
     }
-
+    
     private func putBack(_ moved: [(original: URL, trashed: URL)]) {
         var stuck: [String] = []
         for item in moved.reversed() {
@@ -164,8 +164,8 @@ final class HikeStore: ObservableObject {
         }
     }
     
-    // MARK: Récupération
-
+    // MARK: Copies automatiques
+    
     func refreshSnapshots() {
         snapshots = snapshotFiles().compactMap { f in
             guard let data = try? Data(contentsOf: f.url), let h = Self.decode(data) else { return nil }
@@ -174,15 +174,15 @@ final class HikeStore: ObservableObject {
                                 count: h.count)
         }
     }
-
+    
     func update(_ hike: Hike) {
         if let i = hikes.firstIndex(where: { $0.id == hike.id }) { hikes[i] = hike }
     }
-
+    
     @discardableResult
     func delete(_ hike: Hike, trashFiles: Bool) -> Bool {
         guard canModify() else { return false }
-
+        
         var toTrash: [URL] = []
         if trashFiles {
             let mediaFolder = folder(for: hike)
@@ -195,12 +195,12 @@ final class HikeStore: ObservableObject {
                 toTrash.append(gpx)
             }
         }
-
+        
         if let blocked = toTrash.first(where: { !canTrash($0) }) {
             errorMessage = "« \(blocked.lastPathComponent) » ne peut pas être mis à la corbeille : le dossier n'est pas accessible en écriture. La randonnée n'a pas été supprimée."
             return false
         }
-
+        
         var moved: [(original: URL, trashed: URL)] = []
         for url in toTrash {
             var result: NSURL?
@@ -213,7 +213,7 @@ final class HikeStore: ObservableObject {
                 return false
             }
         }
-
+        
         hikes.removeAll { $0.id == hike.id }
         if hikes.contains(where: { $0.id == hike.id }) {
             putBack(moved)
@@ -221,9 +221,9 @@ final class HikeStore: ObservableObject {
         }
         return true
     }
-
+    
     // MARK: Médias
-
+    
     func folder(for hike: Hike) -> URL {
         var name = hike.photoFolder
         if name.isEmpty || name == "." || name == ".." {
@@ -231,7 +231,7 @@ final class HikeStore: ObservableObject {
         }
         return mediaRoot.appendingPathComponent(name, isDirectory: true)
     }
-
+    
     func mediaFiles(for hike: Hike, sort: MediaSort = .name) -> [URL] {
         let all = (try? FileManager.default.contentsOfDirectory(
             at: folder(for: hike), includingPropertiesForKeys: nil,
@@ -242,13 +242,13 @@ final class HikeStore: ObservableObject {
         }
         return sort == .name ? Self.sortByName(urls) : Self.sortByDate(urls)
     }
-        
+    
     func sortedByDate(_ urls: [URL]) async -> [URL] {
         await Task.detached(priority: .userInitiated) {
             Self.sortByDate(urls)
         }.value
     }
-
+    
     func coverURL(for hike: Hike) -> URL? {
         if !hike.coverFile.isEmpty {
             let url = folder(for: hike).appendingPathComponent(hike.coverFile)
@@ -256,7 +256,7 @@ final class HikeStore: ObservableObject {
         }
         return mediaFiles(for: hike).first
     }
-
+    
     @discardableResult
     func importMedia(_ urls: [URL], into hike: Hike) -> [URL] {
         guard canModify() else { return [] }
@@ -271,7 +271,7 @@ final class HikeStore: ObservableObject {
                 files.append(url)
             }
         }
-
+        
         let dest = folder(for: hike)
         do {
             try fm.createDirectory(at: dest, withIntermediateDirectories: true)
@@ -283,7 +283,7 @@ final class HikeStore: ObservableObject {
             errorMessage = "Le dossier « \(dest.lastPathComponent) » n'est pas accessible en écriture. Rien n'a été copié."
             return []
         }
-
+        
         var copied: [URL] = []
         var failed: [String] = []
         for url in files {
@@ -330,15 +330,15 @@ final class HikeStore: ObservableObject {
             return false
         }
     }
-
+    
     // MARK: GPX
-
+    
     func gpxURL(for hike: Hike) -> URL? {
         guard !hike.gpxFile.isEmpty else { return nil }
         let url = gpxRoot.appendingPathComponent(hike.gpxFile)
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
-
+    
     func importGPX(_ url: URL) -> String? {
         guard canModify() else { return nil }
         let fm = FileManager.default

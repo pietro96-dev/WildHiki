@@ -10,12 +10,12 @@ private struct HoverButtonBody: View {
     let configuration: ButtonStyleConfiguration
     @Environment(\.isEnabled) private var isEnabled
     @State private var isHovering = false
-
+    
     private var hoverLayer: Color {
         if configuration.isPressed { return Color.primary.opacity(0.2) }
         return (isHovering && isEnabled) ? HoverTheme.hoverFill : Color.clear
     }
-
+    
     var body: some View {
         configuration.label
             .padding(.horizontal, 10)
@@ -43,12 +43,12 @@ private struct HoverProminentBody: View {
     let configuration: ButtonStyleConfiguration
     @Environment(\.isEnabled) private var isEnabled
     @State private var isHovering = false
-
+    
     private var shade: Color {
         if configuration.isPressed { return Color.black.opacity(0.25) }
         return (isHovering && isEnabled) ? Color.black.opacity(0.12) : Color.clear
     }
-
+    
     var body: some View {
         configuration.label
             .fontWeight(.semibold)

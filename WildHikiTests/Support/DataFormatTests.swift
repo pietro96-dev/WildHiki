@@ -4,13 +4,13 @@ import Foundation
 
 @MainActor
 struct DataFormatTests {
-
+    
     private func decode(_ json: String) throws -> [Hike] {
         let dec = JSONDecoder()
         dec.dateDecodingStrategy = .iso8601
         return try dec.decode([Hike].self, from: Data(json.utf8))
     }
-
+    
     @Test func unFichierCompletDeLaVersion1_2_2SeLitEncore() throws {
         let json = """
         [{
@@ -47,7 +47,7 @@ struct DataFormatTests {
         #expect(h.coverFile == "p.jpg")
         #expect(h.marmots)
     }
-
+    
     @Test func unFichierAncienAuxChampsManquantsSeLitAvecDesValeursParDefaut() throws {
         let h = try #require(decode(#"[{"name": "Ancienne"}]"#).first)
         #expect(h.name == "Ancienne")
@@ -56,7 +56,7 @@ struct DataFormatTests {
         #expect(h.marmots == false)
         #expect(h.isPlanned == false)
     }
-
+    
     @Test func lesNomsDesChampsEnregistresNeChangentPas() throws {
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .iso8601
@@ -68,7 +68,7 @@ struct DataFormatTests {
             "photoFolder", "topoSource", "remark", "isPlanned", "coverFile", "marmots"
         ])
     }
-
+    
     @Test func toutChampEcritEstRelu() throws {
         var h = Hike()
         h.name = "N"; h.canton = "C"; h.start = "s"; h.end = "e"; h.difficulty = "T5"
@@ -77,13 +77,13 @@ struct DataFormatTests {
         h.topoSource = "t"; h.remark = "r"; h.isPlanned = true; h.coverFile = "c.jpg"
         h.marmots = true
         h.date = Date(timeIntervalSince1970: 1_780_000_000)
-
+        
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .iso8601
         let dec = JSONDecoder()
         dec.dateDecodingStrategy = .iso8601
         let back = try dec.decode(Hike.self, from: enc.encode(h))
-
+        
         #expect(back == h)
     }
 }

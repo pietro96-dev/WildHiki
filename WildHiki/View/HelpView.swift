@@ -3,7 +3,7 @@ import SwiftUI
 private enum HelpTopic: String, CaseIterable, Identifiable {
     case start, form, detail, list, map, pdf, backup, shortcuts
     var id: String { rawValue }
-
+    
     var title: String {
         switch self {
         case .start: return "Premiers pas"
@@ -16,7 +16,7 @@ private enum HelpTopic: String, CaseIterable, Identifiable {
         case .shortcuts: return "Raccourcis clavier"
         }
     }
-
+    
     var icon: String {
         switch self {
         case .start: return "flag"
@@ -33,7 +33,7 @@ private enum HelpTopic: String, CaseIterable, Identifiable {
 
 struct HelpView: View {
     @State private var topic: HelpTopic? = .start
-
+    
     var body: some View {
         NavigationSplitView {
             List(selection: $topic) {
@@ -51,7 +51,7 @@ struct HelpView: View {
         }
         .frame(minWidth: 780, minHeight: 520)
     }
-
+    
     @ViewBuilder
     private func page(for t: HelpTopic) -> some View {
         switch t {
@@ -65,9 +65,9 @@ struct HelpView: View {
         case .shortcuts: shortcutsPage
         }
     }
-
+    
     // MARK: Pages
-
+    
     private var startPage: some View {
         HelpPage(title: "Premiers pas", icon: "flag") {
             HelpText("WildHiki est ton carnet de randonnées : chaque randonnée a une fiche avec ses chiffres, sa carte, son profil d'altitude, ses photos et ses remarques. Tout est enregistré automatiquement sur ton Mac, dans **Documents/MesRandos**.")
@@ -78,7 +78,7 @@ struct HelpView: View {
             HelpText("Pour une sortie pas encore faite, choisis le statut **Prévue** dans le formulaire : elle apparaît dans la section « Prévues » et un bouton **Marquer comme faite** s'affiche sur sa fiche.")
         }
     }
-
+    
     private var formPage: some View {
         HelpPage(title: "Créer et modifier", icon: "square.and.pencil") {
             HelpText("Pour modifier une randonnée existante : sélectionne-la puis clique sur **Modifier** (ou ⌘E). Un clic droit sur la liste propose aussi Modifier et Supprimer.")
@@ -99,7 +99,7 @@ struct HelpView: View {
             HelpText("Avant d'enregistrer, l'app te prévient si une randonnée faite a une durée ou une distance à zéro, ou si sa date est dans le futur. Tu peux enregistrer quand même.")
         }
     }
-
+    
     private var detailPage: some View {
         HelpPage(title: "La fiche d'une randonnée", icon: "doc.text.image") {
             HelpBullet("**Infos** : les coordonnées de départ et d'arrivée ont un bouton pour les afficher dans Plans et un bouton pour les copier ; si elles sont vides, ces lignes n'apparaissent pas. Le lien du topo s'ouvre dans ton navigateur et peut aussi être copié.")
@@ -126,7 +126,7 @@ struct HelpView: View {
             HelpBullet("**Supprimer** (⌘⌫) demande confirmation et te laisse choisir de garder ou de mettre à la corbeille les photos, vidéos et GPX. Un dossier de photos ou un GPX utilisé aussi par une autre randonnée est toujours conservé. Si la mise à la corbeille est impossible, la randonnée n'est pas supprimée et l'app t'explique pourquoi.")
         }
     }
-
+    
     private var mapPage: some View {
         HelpPage(title: "Carte et bilan", icon: "map") {
             HelpText("**Carte globale** (icône carte à droite de la recherche)")
@@ -140,7 +140,7 @@ struct HelpView: View {
             HelpBullet("Le menu **Période** limite le bilan à une année. Le graphique choisit entre distance et dénivelé, par année ou par mois ; survole une barre pour mettre sa valeur en avant.")
         }
     }
-
+    
     private var pdfPage: some View {
         HelpPage(title: "Export PDF", icon: "doc.richtext") {
             HelpText("Sélectionne une randonnée, puis clique sur l'icône **document** de la barre d'outils.")
@@ -154,7 +154,7 @@ struct HelpView: View {
             HelpBullet("Si la carte n'a pas pu être téléchargée (pas de connexion, GPX illisible, randonnée hors de Suisse), le PDF est quand même créé et une alerte **PDF créé, avec une réserve** t'explique ce qui manque.")
         }
     }
-
+    
     private var backupPage: some View {
         HelpPage(title: "Sauvegardes et données", icon: "externaldrive") {
             HelpText("Tes données sont dans **Documents/MesRandos** : le fichier randos.json (la liste), et les dossiers Medias, GPX et Sauvegardes. L'icône disque au-dessus de la liste ouvre le menu des sauvegardes.")
@@ -166,7 +166,7 @@ struct HelpView: View {
             HelpBullet("Si l'enregistrement devient impossible (disque plein, dossier inaccessible), une bannière orange **Enregistrement impossible** s'affiche. Les modifications, les imports de photos et de GPX et les suppressions sont refusés, pour que l'app ne montre jamais autre chose que ce qui est enregistré. Tu peux continuer à consulter tes randonnées et à exporter un PDF ou un zip. Une fois le problème réglé, le bouton **Réessayer** lève le blocage.")
         }
     }
-
+    
     private var shortcutsPage: some View {
         HelpPage(title: "Raccourcis clavier", icon: "command") {
             VStack(alignment: .leading, spacing: 8) {
@@ -195,7 +195,7 @@ private struct HelpPage<Content: View>: View {
     let title: String
     let icon: String
     @ViewBuilder var content: Content
-
+    
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Label(title, systemImage: icon).font(.title.bold())
@@ -208,7 +208,7 @@ private struct HelpPage<Content: View>: View {
 private struct HelpText: View {
     let text: LocalizedStringKey
     init(_ text: LocalizedStringKey) { self.text = text }
-
+    
     var body: some View {
         Text(text).fixedSize(horizontal: false, vertical: true)
     }
@@ -217,7 +217,7 @@ private struct HelpText: View {
 private struct HelpBullet: View {
     let text: LocalizedStringKey
     init(_ text: LocalizedStringKey) { self.text = text }
-
+    
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text("•").foregroundStyle(.tint)
@@ -233,7 +233,7 @@ private struct HelpStep: View {
         self.number = number
         self.text = text
     }
-
+    
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text("\(number)")
@@ -249,7 +249,7 @@ private struct HelpStep: View {
 private struct ShortcutRow: View {
     let keys: String
     let label: String
-
+    
     var body: some View {
         HStack(spacing: 12) {
             Text(keys)

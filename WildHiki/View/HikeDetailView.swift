@@ -5,7 +5,7 @@ import MapKit
 struct HikeDetailView: View {
     @EnvironmentObject var store: HikeStore
     let hike: Hike
-
+    
     @State private var files: [URL] = []
     @State private var viewerIndex: Int?
     @State private var route: [CLLocationCoordinate2D] = []
@@ -24,11 +24,11 @@ struct HikeDetailView: View {
     @AppStorage("mediaSort") private var mediaSort: MediaSort = .date
     @AppStorage("showKm") private var showKm = true
     @State private var copiedKey: String?
-
+    
     private var columns: [GridItem] {
         [GridItem(.adaptive(minimum: thumbSize, maximum: thumbSize + 30), spacing: 2)]
     }
-
+    
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -37,7 +37,7 @@ struct HikeDetailView: View {
                     h.isPlanned = false
                     store.update(h)
                 }
-
+                
                 if isWide {
                     HStack(alignment: .top, spacing: 24) {
                         infoGrid
@@ -60,11 +60,11 @@ struct HikeDetailView: View {
                         remarkBox
                     }
                 }
-
+                
                 profileSection
-
+                
                 Divider()
-
+                
                 mediaSection
             }
             .padding()
@@ -84,13 +84,13 @@ struct HikeDetailView: View {
                         isCover: { hike.coverFile == $0.lastPathComponent },
                         onToggleCover: { toggleCover($0) })
         }
-        .sheet(isPresented: $showMapSheet) {
-            HikeMapSheet(hike: hike, route: route, profile: profile, kmMarks: kmMarks)
-        }
+               .sheet(isPresented: $showMapSheet) {
+                   HikeMapSheet(hike: hike, route: route, profile: profile, kmMarks: kmMarks)
+               }
     }
-
+    
     // MARK: Profil d'altitude
-
+    
     @ViewBuilder
     private var profileSection: some View {
         if profile.count > 1 {
@@ -113,7 +113,7 @@ struct HikeDetailView: View {
     }
     
     // MARK: Médias
-
+    
     private var mediaSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -131,7 +131,7 @@ struct HikeDetailView: View {
                     .buttonStyle(.hover)
                     .help("Recharger les photos")
             }
-
+            
             if !files.isEmpty {
                 HStack(spacing: 10) {
                     Text("Trier par").font(.caption)
@@ -146,7 +146,7 @@ struct HikeDetailView: View {
                 }
                 .foregroundStyle(.secondary)
             }
-
+            
             if files.isEmpty {
                 Text("Aucun média. Ajoute des fichiers ou glisse-les ici.")
                     .foregroundStyle(.secondary)
@@ -161,7 +161,7 @@ struct HikeDetailView: View {
             }
         }
     }
-
+    
     private func isCover(_ url: URL) -> Bool {
         let name = url.lastPathComponent
         if !hike.coverFile.isEmpty, files.contains(where: { $0.lastPathComponent == hike.coverFile }) {
@@ -176,7 +176,7 @@ struct HikeDetailView: View {
         h.coverFile = (hike.coverFile == name) ? "" : name
         store.update(h)
     }
-
+    
     private func mediaCell(_ i: Int, _ url: URL) -> some View {
         let name = url.lastPathComponent
         let isImage = imageExtensions.contains(url.pathExtension.lowercased())
@@ -194,7 +194,7 @@ struct HikeDetailView: View {
             .contextMenu {
                 if isImage {
                     Button(hike.coverFile == name ? "Revenir à la couverture automatique"
-                                                  : "Définir comme photo de couverture") {
+                           : "Définir comme photo de couverture") {
                         var h = hike
                         h.coverFile = (hike.coverFile == name) ? "" : name
                         store.update(h)
@@ -212,23 +212,23 @@ struct HikeDetailView: View {
                 }
             }
     }
-
+    
     private func reload() {
         reloadTask?.cancel()
         let quick = store.mediaFiles(for: hike)
         autoCover = quick.first?.lastPathComponent
-
+        
         let keepCurrent = mediaSort == .date && !files.isEmpty
-            && Set(files).isSubset(of: Set(quick))
+        && Set(files).isSubset(of: Set(quick))
         if !keepCurrent { files = quick }
-
+        
         guard mediaSort == .date else { return }
         reloadTask = Task {
             let sorted = await store.sortedByDate(quick)
             if !Task.isCancelled && sorted != files { files = sorted }
         }
     }
-
+    
     private func addMedia() {
         guard store.canModify() else { return }
         let panel = NSOpenPanel()
@@ -238,9 +238,9 @@ struct HikeDetailView: View {
             store.importMedia(panel.urls, into: hike); reload()
         }
     }
-
+    
     // MARK: Remarque
-
+    
     @ViewBuilder
     private var remarkBox: some View {
         if !hike.remark.isEmpty {
@@ -253,9 +253,9 @@ struct HikeDetailView: View {
             .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
         }
     }
-
+    
     // MARK: Carte
-
+    
     @ViewBuilder
     private var mapView: some View {
         if route.count > 1 {
@@ -265,41 +265,41 @@ struct HikeDetailView: View {
                          recenter: recenter,
                          highlight: hoverPoint?.coord,
                          lineColor: Cotation.nsColor(forLevel: hike.topLevel))
-                .overlay(alignment: .topLeading) {
-                    HoverSegmentedControl(options: RouteMapStyle.allCases, selection: $mapStyle) { $0.rawValue }
-                        .frame(width: 240)
-                        .padding(4)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
-                        .padding(8)
-                }
-                .overlay(alignment: .topTrailing) {
-                    VStack(spacing: 8) {
-                        mapButton("arrow.up.left.and.arrow.down.right", help: "Agrandir la carte") {
-                            showMapSheet = true
-                        }
-                        mapButton("scope", help: "Recentrer sur l'itinéraire") { recenter += 1 }
-                        mapButton(showKm ? "ruler.fill" : "ruler", help: "Afficher ou masquer les repères kilométriques") {
-                            showKm.toggle()
-                        }
-                        mapButton("mappin.and.ellipse", help: "Afficher le départ dans Plans") {
-                            openStartInMaps(directions: false)
-                        }
-                        mapButton("figure.walk", help: "Itinéraire à pied jusqu'au départ (Plans)") {
-                            openStartInMaps(directions: true)
-                        }
-                    }
+            .overlay(alignment: .topLeading) {
+                HoverSegmentedControl(options: RouteMapStyle.allCases, selection: $mapStyle) { $0.rawValue }
+                    .frame(width: 240)
+                    .padding(4)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
                     .padding(8)
-                    .padding(.top, 36)
-                }
-                .overlay(alignment: .bottomTrailing) {
-                    if mapStyle != .plan {
-                        Text("© swisstopo")
-                            .font(.system(size: 9))
-                            .padding(.horizontal, 5).padding(.vertical, 2)
-                            .background(.regularMaterial, in: Capsule())
-                            .padding(6)
+            }
+            .overlay(alignment: .topTrailing) {
+                VStack(spacing: 8) {
+                    mapButton("arrow.up.left.and.arrow.down.right", help: "Agrandir la carte") {
+                        showMapSheet = true
+                    }
+                    mapButton("scope", help: "Recentrer sur l'itinéraire") { recenter += 1 }
+                    mapButton(showKm ? "ruler.fill" : "ruler", help: "Afficher ou masquer les repères kilométriques") {
+                        showKm.toggle()
+                    }
+                    mapButton("mappin.and.ellipse", help: "Afficher le départ dans Plans") {
+                        openStartInMaps(directions: false)
+                    }
+                    mapButton("figure.walk", help: "Itinéraire à pied jusqu'au départ (Plans)") {
+                        openStartInMaps(directions: true)
                     }
                 }
+                .padding(8)
+                .padding(.top, 36)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if mapStyle != .plan {
+                    Text("© swisstopo")
+                        .font(.system(size: 9))
+                        .padding(.horizontal, 5).padding(.vertical, 2)
+                        .background(.regularMaterial, in: Capsule())
+                        .padding(6)
+                }
+            }
         } else {
             ZStack {
                 Color.gray.opacity(0.15)
@@ -310,7 +310,7 @@ struct HikeDetailView: View {
             }
         }
     }
-
+    
     private func mapButton(_ icon: String, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
@@ -321,7 +321,7 @@ struct HikeDetailView: View {
         .buttonStyle(.plain)
         .help(help)
     }
-
+    
     private func openStartInMaps(directions: Bool) {
         guard let c = route.first else { return }
         let item = MKMapItem(location: CLLocation(latitude: c.latitude, longitude: c.longitude),
@@ -333,7 +333,7 @@ struct HikeDetailView: View {
             item.openInMaps()
         }
     }
-
+    
     private func loadRoute() async {
         route = []; profile = []; kmMarks = []; hoverPoint = nil
         guard !hike.gpxFile.isEmpty else { routeStatus = "Aucun fichier GPX"; return }
@@ -348,9 +348,9 @@ struct HikeDetailView: View {
         kmMarks = result.kmMarks
         routeStatus = result.error ?? ""
     }
-
+    
     // MARK: Infos
-
+    
     private var infoGrid: some View {
         VStack(alignment: .leading, spacing: 16) {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
@@ -360,7 +360,7 @@ struct HikeDetailView: View {
                 StatTile(icon: "arrow.up.right", label: "Dénivelé +", value: hike.ascentText)
                 StatTile(icon: "arrow.down.right", label: "Dénivelé −", value: hike.descentText, color: .orange)
             }
-
+            
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 14) {
                     detail(hike.weatherIcon, "Météo", hike.weather, iconColor: hike.weatherColor)
@@ -397,7 +397,7 @@ struct HikeDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.08)))
-
+                
                 if !hike.gpxFile.isEmpty {
                     Label(hike.gpxFile, systemImage: "doc.text")
                         .font(.caption)
@@ -407,14 +407,14 @@ struct HikeDetailView: View {
             }
         }
     }
-
+    
     private func openInMaps(_ c: CLLocationCoordinate2D, name: String) {
         let item = MKMapItem(location: CLLocation(latitude: c.latitude, longitude: c.longitude),
                              address: nil)
         item.name = "\(hike.name) — \(name.lowercased())"
         item.openInMaps()
     }
-
+    
     private func copy(_ text: String, key: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
@@ -448,14 +448,14 @@ struct HikeDetailView: View {
     private var marmotBadge: some View {
         Label(hike.marmots ? "Observées" : "Non vues",
               systemImage: hike.marmots ? "checkmark.circle.fill" : "xmark.circle.fill")
-            .font(.callout.weight(.semibold))
-            .foregroundStyle(hike.marmots ? HoverTheme.color : Color.secondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 3)
-            .background((hike.marmots ? HoverTheme.color : Color.gray).opacity(0.15), in: Capsule())
-            .fixedSize()
+        .font(.callout.weight(.semibold))
+        .foregroundStyle(hike.marmots ? HoverTheme.color : Color.secondary)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 3)
+        .background((hike.marmots ? HoverTheme.color : Color.gray).opacity(0.15), in: Capsule())
+        .fixedSize()
     }
-
+    
     private func infoRow<Content: View>(_ icon: String, _ color: Color, _ label: String,
                                         @ViewBuilder content: () -> Content) -> some View {
         HStack(spacing: 12) {
@@ -471,14 +471,14 @@ struct HikeDetailView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-
+    
     private func detail(_ icon: String, _ label: String, _ value: String,
                         iconColor: Color = .secondary) -> some View {
         infoRow(icon, iconColor, label) {
             Text(value.isEmpty ? "—" : value).textSelection(.enabled)
         }
     }
-
+    
     private func coordinateRow(_ icon: String, _ label: String, _ value: String) -> some View {
         infoRow(icon, HoverTheme.color, label) {
             HStack(spacing: 8) {
@@ -504,7 +504,7 @@ struct ThumbnailView: View {
     let url: URL
     var size: CGFloat = 130
     @State private var image: NSImage?
-
+    
     var body: some View {
         ZStack {
             Color.gray.opacity(0.15)

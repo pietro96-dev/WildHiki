@@ -5,15 +5,15 @@ struct HikeRow: View {
     let hike: Hike
     var isSelected = false
     @State private var hovering = false
-
+    
     private var primaryText: Color { isSelected ? .white : .primary }
     private var secondaryText: Color { isSelected ? .white.opacity(0.85) : .secondary }
     private func iconColor(_ color: Color) -> Color { isSelected ? .white : color }
-
+    
     var body: some View {
         HStack(spacing: 10) {
             CoverView(hike: hike)
-
+            
             VStack(alignment: .leading, spacing: 3) {
                 Text(hike.name)
                     .font(.headline)
@@ -35,7 +35,7 @@ struct HikeRow: View {
                         }
                     }
                     .frame(width: 18)
-
+                    
                     Label {
                         Text(hike.distanceText)
                     } icon: {
@@ -43,7 +43,7 @@ struct HikeRow: View {
                             .foregroundStyle(iconColor(.blue))
                     }
                     .frame(minWidth: 84, alignment: .leading)
-
+                    
                     Label {
                         Text(hike.ascentText)
                     } icon: {
@@ -68,12 +68,12 @@ struct HikeRow: View {
         .animation(.easeInOut(duration: 0.12), value: isSelected)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
-
+    
     private var background: Color {
         if isSelected { return HoverTheme.color }
         return hovering ? HoverTheme.hoverFill : .clear
     }
-
+    
     private var plannedBadge: some View {
         Text("Prévue")
             .font(.caption2.bold())
@@ -91,18 +91,18 @@ struct CoverView: View {
     let hike: Hike
     @State private var url: URL?
     @State private var resolved = false
-
+    
     private struct Key: Hashable {
         let folder: String
         let cover: String
         let name: String
         let date: Date
     }
-
+    
     private var key: Key {
         Key(folder: hike.photoFolder, cover: hike.coverFile, name: hike.name, date: hike.date)
     }
-
+    
     var body: some View {
         Group {
             if let url {

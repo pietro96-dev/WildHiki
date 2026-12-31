@@ -7,7 +7,7 @@ enum HoverTheme {
 
 struct HoverHighlight: ViewModifier {
     @State private var isHovering = false
-
+    
     func body(content: Content) -> some View {
         content
             .padding(5)
@@ -25,9 +25,9 @@ struct HoverBorder: ViewModifier {
     var cornerRadius: CGFloat = 8
     var isActive = false
     @State private var isHovering = false
-
+    
     private var highlighted: Bool { isHovering || isActive }
-
+    
     func body(content: Content) -> some View {
         content
             .overlay(
@@ -55,7 +55,7 @@ extension View {
 struct HoverTint: ViewModifier {
     var color: Color
     @State private var hovering = false
-
+    
     func body(content: Content) -> some View {
         content
             .foregroundStyle(hovering ? color : Color.primary)
@@ -73,7 +73,7 @@ extension View {
 struct HoverScale: ViewModifier {
     var factor: CGFloat = 1.06
     @State private var hovering = false
-
+    
     func body(content: Content) -> some View {
         content
             .scaleEffect(hovering ? factor : 1)

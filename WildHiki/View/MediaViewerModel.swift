@@ -16,21 +16,21 @@ final class MediaViewerModel {
     var committedOffset: CGSize = .zero
     var showInfo = false
     var infoRows: [InfoRow] = []
-
+    
     @ObservationIgnored private let cache = ImageCache()
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var infoTask: Task<Void, Never>?
-
+    
     init(files: [URL]) {
         items = files
     }
-
+    
     func isVideo(_ url: URL) -> Bool {
         videoExtensions.contains(url.pathExtension.lowercased())
     }
-
+    
     // MARK: Chargement
-
+    
     func load(at current: Int) {
         loadTask?.cancel()
         resetZoom()
@@ -39,7 +39,7 @@ final class MediaViewerModel {
         dateText = ""
         guard items.indices.contains(current) else { image = nil; return }
         let url = items[current]
-
+        
         let d = HikeStore.captureDate(of: url)
         if d.timeIntervalSince1970 > 0 {
             dateText = d.shortDateTimeText
@@ -71,7 +71,7 @@ final class MediaViewerModel {
             prefetchNeighbors(around: current)
         }
     }
-
+    
     private func prefetchNeighbors(around current: Int) {
         guard items.count > 1, items.indices.contains(current) else { return }
         let neighbors = [-1, 1]
@@ -86,13 +86,13 @@ final class MediaViewerModel {
             }
         }
     }
-
+    
     // MARK: Informations
-
+    
     func toggleInfo() {
         withAnimation(.easeOut(duration: 0.15)) { showInfo.toggle() }
     }
-
+    
     func loadInfo(at current: Int) {
         infoTask?.cancel()
         guard showInfo, items.indices.contains(current) else { return }
@@ -109,16 +109,16 @@ final class MediaViewerModel {
             if !Task.isCancelled { infoRows = rows }
         }
     }
-
+    
     // MARK: Zoom et lecture
-
+    
     func resetZoom() {
         zoom = 1
         committedZoom = 1
         offset = .zero
         committedOffset = .zero
     }
-
+    
     func zoomBy(_ factor: CGFloat) {
         withAnimation(.easeInOut(duration: 0.15)) {
             zoom = min(8, max(1, zoom * factor))
@@ -126,7 +126,7 @@ final class MediaViewerModel {
             if zoom <= 1.01 { resetZoom() }
         }
     }
-
+    
     func toggleDoubleTapZoom() {
         withAnimation(.easeInOut(duration: 0.2)) {
             if zoom > 1 {
@@ -137,20 +137,20 @@ final class MediaViewerModel {
             }
         }
     }
-
+    
     func togglePlayback() {
         guard let player else { return }
         if player.timeControlStatus == .playing { player.pause() } else { player.play() }
     }
-
+    
     // MARK: Suppression et fermeture
-
+    
     func remove(at current: Int) -> Int? {
         guard items.indices.contains(current) else { return nil }
         items.remove(at: current)
         return items.isEmpty ? nil : min(current, items.count - 1)
     }
-
+    
     func stop() {
         player?.pause()
         loadTask?.cancel()

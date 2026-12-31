@@ -10,7 +10,7 @@ struct InfoRow: Identifiable {
 
 nonisolated func readMetadata(for url: URL, isVideo: Bool) async -> [InfoRow] {
     var rows = [InfoRow(label: "Nom", value: url.lastPathComponent)]
-
+    
     if isVideo {
         let asset = AVURLAsset(url: url)
         if let d = try? await asset.load(.duration), d.seconds.isFinite {
@@ -37,7 +37,7 @@ nonisolated func readMetadata(for url: URL, isVideo: Bool) async -> [InfoRow] {
         }
         let tiff = p[kCGImagePropertyTIFFDictionary] as? [CFString: Any] ?? [:]
         let exif = p[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
-
+        
         let make = tiff[kCGImagePropertyTIFFMake] as? String ?? ""
         let model = tiff[kCGImagePropertyTIFFModel] as? String ?? ""
         let camera = model.hasPrefix(make) ? model : "\(make) \(model)"
@@ -47,7 +47,7 @@ nonisolated func readMetadata(for url: URL, isVideo: Bool) async -> [InfoRow] {
         if let lens = exif[kCGImagePropertyExifLensModel] as? String {
             rows.append(InfoRow(label: "Objectif", value: lens))
         }
-
+        
         var settings: [String] = []
         if let f = exif[kCGImagePropertyExifFNumber] as? Double {
             settings.append("ƒ/\(String(format: "%.1f", f))")
@@ -64,7 +64,7 @@ nonisolated func readMetadata(for url: URL, isVideo: Bool) async -> [InfoRow] {
         if !settings.isEmpty {
             rows.append(InfoRow(label: "Réglages", value: settings.joined(separator: " · ")))
         }
-
+        
         if let gps = p[kCGImagePropertyGPSDictionary] as? [CFString: Any],
            var lat = gps[kCGImagePropertyGPSLatitude] as? Double,
            var lon = gps[kCGImagePropertyGPSLongitude] as? Double {
@@ -73,7 +73,7 @@ nonisolated func readMetadata(for url: URL, isVideo: Bool) async -> [InfoRow] {
             rows.append(InfoRow(label: "Position", value: String(format: "%.5f, %.5f", lat, lon)))
         }
     }
-
+    
     if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize {
         rows.append(InfoRow(label: "Poids",
                             value: ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)))
@@ -82,15 +82,15 @@ nonisolated func readMetadata(for url: URL, isVideo: Bool) async -> [InfoRow] {
 }
 
 extension HikeStore {
-
+    
     nonisolated private static func nameOrder(_ a: URL, _ b: URL) -> Bool {
         a.lastPathComponent.localizedStandardCompare(b.lastPathComponent) == .orderedAscending
     }
-
+    
     nonisolated static func sortByName(_ urls: [URL]) -> [URL] {
         urls.sorted(by: nameOrder)
     }
-
+    
     nonisolated static func sortByDate(_ urls: [URL]) -> [URL] {
         let dated = urls.map { ($0, captureDate(of: $0)) }
         let known = dated.filter { $0.1 != .distantPast }
@@ -99,7 +99,7 @@ extension HikeStore {
         let unknown = sortByName(dated.filter { $0.1 == .distantPast }.map { $0.0 })
         return known + unknown
     }
-
+    
     nonisolated static func captureDate(of url: URL) -> Date {
         if imageExtensions.contains(url.pathExtension.lowercased()),
            let src = CGImageSourceCreateWithURL(url as CFURL, nil),

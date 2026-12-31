@@ -20,12 +20,12 @@ nonisolated func downsampledImage(at url: URL, maxPixel: CGFloat) -> NSImage? {
 
 final class ImageCache {
     private let storage = NSCache<NSURL, NSImage>()
-
+    
     init(countLimit: Int = 7, megabytes: Int = 400) {
         storage.countLimit = countLimit
         storage.totalCostLimit = megabytes * 1_024 * 1_024
     }
-
+    
     subscript(url: URL) -> NSImage? {
         get { storage.object(forKey: url as NSURL) }
         set {
@@ -37,6 +37,6 @@ final class ImageCache {
             }
         }
     }
-
+    
     func removeAll() { storage.removeAllObjects() }
 }

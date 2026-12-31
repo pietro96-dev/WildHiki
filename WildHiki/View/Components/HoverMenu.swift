@@ -5,9 +5,9 @@ struct HoverMenu<Option: Hashable>: View {
     @Binding var selection: Option
     var icon: String? = nil
     let label: (Option) -> String
-
+    
     @State private var isOpen = false
-
+    
     var body: some View {
         Button { isOpen.toggle() } label: {
             HStack(spacing: 8) {

@@ -3,23 +3,23 @@ import SwiftUI
 struct HoverSlider: View {
     @Binding var value: Double
     let range: ClosedRange<Double>
-
+    
     @State private var knobHovered = false
     @State private var isDragging = false
-
+    
     private let knobWidth: CGFloat = 26
     private let knobHeight: CGFloat = 16
     private let trackHeight: CGFloat = 4
-
+    
     private var active: Bool { knobHovered || isDragging }
-
+    
     var body: some View {
         GeometryReader { geo in
             let width = max(geo.size.width - knobWidth, 1)
             let span = range.upperBound - range.lowerBound
             let fraction = (value - range.lowerBound) / span
             let x = CGFloat(fraction) * width
-
+            
             ZStack(alignment: .leading) {
                 Capsule()
                     .fill(Color.gray.opacity(0.25))

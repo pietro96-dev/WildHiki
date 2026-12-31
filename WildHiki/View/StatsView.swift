@@ -8,43 +8,43 @@ struct StatsView: View {
     private var periodOptions: [Int?] { [nil] + years.map { Optional($0) } }
     @State private var metric: Metric = .distance
     @State private var hoveredLabel: String?
-
+    
     enum Metric: String, CaseIterable, Identifiable {
         case distance = "Distance (km)"
         case ascent = "Dénivelé + (m)"
         var id: String { rawValue }
     }
-
+    
     struct Bucket: Identifiable {
         let id: Int
         let label: String
         let value: Double
     }
-
+    
     struct Level: Identifiable {
         let label: String
         let count: Int
         var id: String { label }
     }
-
+    
     private let cal = Calendar.current
-
+    
     private var done: [Hike] { store.hikes.filter { !$0.isPlanned } }
     private var years: [Int] { Set(done.map { cal.component(.year, from: $0.date) }).sorted(by: >) }
     private var selected: [Hike] {
         guard let year else { return done }
         return done.filter { cal.component(.year, from: $0.date) == year }
     }
-
+    
     private var totalKm: Double { selected.reduce(0) { $0 + $1.distanceKm } }
     private var totalAscent: Double { selected.reduce(0) { $0 + $1.ascent } }
     private var totalMinutes: Int { selected.reduce(0) { $0 + $1.durationMinutes } }
-
+    
     private func value(_ h: Hike) -> Double {
-            metric == .distance ? h.distanceKm : h.ascent
+        metric == .distance ? h.distanceKm : h.ascent
     }
     private var barWidth: MarkDimension { buckets.count > 3 ? .automatic : .fixed(60) }
-
+    
     private var maxValue: Double { buckets.map(\.value).max() ?? 0 }
     private var buckets: [Bucket] {
         if let year {
@@ -61,14 +61,14 @@ struct StatsView: View {
             return Bucket(id: y, label: String(y), value: v)
         }
     }
-
+    
     private var levels: [Level] {
         Cotation.basic.map { label in
             let l = Cotation.level(label)
             return Level(label: label, count: selected.filter { $0.topLevel == l }.count)
         }
     }
-
+    
     var body: some View {
         VStack(spacing: 0) {
             header
@@ -91,7 +91,7 @@ struct StatsView: View {
         }
         .frame(width: 700, height: 740)
     }
-
+    
     private var header: some View {
         HStack(spacing: 10) {
             Label("Bilan", systemImage: "chart.bar.xaxis").font(.title2.bold())
@@ -107,7 +107,7 @@ struct StatsView: View {
         }
         .padding(16)
     }
-
+    
     private var tiles: some View {
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
             StatTile(icon: "figure.hiking", label: "Sorties", value: "\(selected.count)", color: .indigo)
@@ -118,7 +118,7 @@ struct StatsView: View {
             StatTile(icon: "clock", label: "Durée totale", value: durationString(totalMinutes), color: .gray)
         }
     }
-
+    
     private var chartCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -154,7 +154,7 @@ struct StatsView: View {
         .padding(14)
         .background(Color.gray.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
     }
-
+    
     private var levelsCard: some View {
         let maxCount = max(levels.map(\.count).max() ?? 1, 1)
         return VStack(alignment: .leading, spacing: 10) {
@@ -183,7 +183,7 @@ struct StatsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.gray.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
     }
-
+    
     private var recordsCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Records").font(.headline)
@@ -201,7 +201,7 @@ struct StatsView: View {
             }
         }
     }
-
+    
     private func recordTile(_ title: String, _ icon: String, _ color: Color,
                             _ h: Hike, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {

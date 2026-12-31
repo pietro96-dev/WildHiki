@@ -38,28 +38,28 @@ struct GlobalMapView: NSViewRepresentable {
     let highlight: Set<UUID>
     let focus: [UUID]
     var onSelectCluster: ([UUID]) -> Void
-
+    
     func makeCoordinator() -> Coordinator { Coordinator() }
-
+    
     func makeNSView(context: Context) -> MKMapView {
         let map = MKMapView()
         map.delegate = context.coordinator
         return map
     }
-
+    
     func updateNSView(_ map: MKMapView, context: Context) {
         let c = context.coordinator
         c.onSelect = onSelectCluster
         c.highlight = highlight
-
+        
         let signature = lines.map { $0.id.uuidString }.joined()
-            + "|" + clusters.map { "\($0.id.uuidString)-\($0.hikeIDs.count)" }.joined()
-
+        + "|" + clusters.map { "\($0.id.uuidString)-\($0.hikeIDs.count)" }.joined()
+        
         if c.signature != signature {
             c.signature = signature
             map.removeOverlays(map.overlays.filter { $0 is MKPolyline })
             map.removeAnnotations(map.annotations)
-
+            
             var rect = MKMapRect.null
             for l in lines where l.coords.count > 1 {
                 let p = HikePolyline(coordinates: l.coords, count: l.coords.count)
@@ -81,14 +81,14 @@ struct GlobalMapView: NSViewRepresentable {
             c.rect = rect
             c.fit(map, to: rect, bottomPadding: 50, animated: false)
         }
-
+        
         if c.style != style { c.applyStyle(style, on: map) }
-
+        
         if c.appliedHighlight != highlight {
             c.appliedHighlight = highlight
             c.refreshLineStyles(on: map)
         }
-
+        
         let focusKey = focus.map(\.uuidString).joined()
         if c.focusKey != focusKey {
             c.focusKey = focusKey
@@ -96,13 +96,13 @@ struct GlobalMapView: NSViewRepresentable {
                 c.focusOn(focus, lines: lines, clusters: clusters, map: map)
             }
         }
-
+        
         if c.recenterValue != recenter {
             c.recenterValue = recenter
             c.fit(map, to: c.rect, bottomPadding: 50, animated: true)
         }
     }
-
+    
     final class Coordinator: NSObject, MKMapViewDelegate {
         var signature = ""
         var recenterValue = 0
@@ -112,7 +112,7 @@ struct GlobalMapView: NSViewRepresentable {
         var appliedHighlight: Set<UUID> = []
         var focusKey = ""
         var onSelect: ([UUID]) -> Void = { _ in }
-
+        
         func fit(_ map: MKMapView, to rect: MKMapRect, bottomPadding: CGFloat, animated: Bool) {
             guard !rect.isNull else { return }
             if rect.size.width < 2000 && rect.size.height < 2000 {
@@ -128,7 +128,7 @@ struct GlobalMapView: NSViewRepresentable {
                                       animated: animated)
             }
         }
-
+        
         func focusOn(_ ids: [UUID], lines: [HikeLine], clusters: [StartCluster], map: MKMapView) {
             var r = MKMapRect.null
             for l in lines where ids.contains(l.id) && l.coords.count > 1 {
@@ -140,12 +140,12 @@ struct GlobalMapView: NSViewRepresentable {
             }
             fit(map, to: r, bottomPadding: 190, animated: true)
         }
-
+        
         func applyStyle(_ style: RouteMapStyle, on map: MKMapView) {
             self.style = style
             style.apply(to: map)
         }
-
+        
         private func styleLine(_ r: MKPolylineRenderer, for line: HikePolyline) {
             let isHighlighted = highlight.contains(line.hikeID)
             let dimmed = !highlight.isEmpty && !isHighlighted
@@ -154,7 +154,7 @@ struct GlobalMapView: NSViewRepresentable {
             r.lineWidth = isHighlighted ? 5 : 3
             r.lineDashPattern = line.planned ? [6, 5] : nil
         }
-
+        
         func refreshLineStyles(on map: MKMapView) {
             for case let line as HikePolyline in map.overlays {
                 guard let r = map.renderer(for: line) as? MKPolylineRenderer else { continue }
@@ -162,7 +162,7 @@ struct GlobalMapView: NSViewRepresentable {
                 r.setNeedsDisplay()
             }
         }
-
+        
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let tile = overlay as? MKTileOverlay { return MKTileOverlayRenderer(tileOverlay: tile) }
             guard let line = overlay as? HikePolyline else { return MKOverlayRenderer(overlay: overlay) }
@@ -170,11 +170,11 @@ struct GlobalMapView: NSViewRepresentable {
             styleLine(r, for: line)
             return r
         }
-
+        
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             guard let a = annotation as? StartAnnotation else { return nil }
             let v = (mapView.dequeueReusableAnnotationView(withIdentifier: "start") as? MKMarkerAnnotationView)
-                ?? MKMarkerAnnotationView(annotation: a, reuseIdentifier: "start")
+            ?? MKMarkerAnnotationView(annotation: a, reuseIdentifier: "start")
             v.annotation = a
             v.canShowCallout = false
             v.displayPriority = .required
@@ -189,7 +189,7 @@ struct GlobalMapView: NSViewRepresentable {
             }
             return v
         }
-
+        
         func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
             guard let a = view.annotation as? StartAnnotation else { return }
             onSelect(a.hikeIDs)
@@ -204,7 +204,7 @@ struct GlobalMapSheet: View {
     @EnvironmentObject var store: HikeStore
     @Environment(\.dismiss) private var dismiss
     var onOpen: (UUID) -> Void
-
+    
     @AppStorage("mapStyle") private var mapStyle: RouteMapStyle = .swisstopo
     @State private var year: Int?
     @State private var tracks: [UUID: [CLLocationCoordinate2D]] = [:]
@@ -218,16 +218,16 @@ struct GlobalMapSheet: View {
         case done = "Faites"
         case planned = "Prévues"
     }
-
+    
     @State private var status: Status = .all
     @State private var showLegend = false
-
+    
     private var years: [Int] {
         Set(store.hikes.map { Calendar.current.component(.year, from: $0.date) }).sorted(by: >)
     }
     
     private var periodOptions: [Int?] { [nil] + years.map { Optional($0) } }
-
+    
     private var visible: [Hike] {
         store.hikes.filter { h in
             if let y = year, Calendar.current.component(.year, from: h.date) != y { return false }
@@ -238,11 +238,11 @@ struct GlobalMapSheet: View {
             }
         }
     }
-
+    
     private func start(of h: Hike) -> CLLocationCoordinate2D? {
         tracks[h.id]?.first ?? coordinate(from: h.start)
     }
-
+    
     private var clusters: [StartCluster] {
         var groups: [(coord: CLLocationCoordinate2D, hikes: [Hike])] = []
         for h in visible {
@@ -261,14 +261,14 @@ struct GlobalMapSheet: View {
                          level: g.hikes.map(\.topLevel).max() ?? 1)
         }
     }
-
+    
     private var lines: [HikeLine] {
         visible.compactMap { h in
             guard let t = tracks[h.id] else { return nil }
             return HikeLine(id: h.id, coords: t, level: h.topLevel, planned: h.isPlanned)
         }
     }
-
+    
     private var selected: [Hike] {
         visible.filter { selectedIDs.contains($0.id) }.sorted { $0.date > $1.date }
     }
@@ -277,7 +277,7 @@ struct GlobalMapSheet: View {
         if let hoveredID { return [hoveredID] }
         return Set(selectedIDs)
     }
-
+    
     var body: some View {
         let cl = clusters
         let ln = lines
@@ -318,11 +318,11 @@ struct GlobalMapSheet: View {
         .onChange(of: status) { selectedIDs = [] }
         .onChange(of: selectedIDs) { hoveredID = nil }
     }
-
+    
     private func toggleLegend() {
         withAnimation(.easeOut(duration: 0.15)) { showLegend.toggle() }
     }
-
+    
     private func header(summary: String) -> some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
@@ -352,17 +352,17 @@ struct GlobalMapSheet: View {
                              hoverColor: .primary, onLight: true) {
                 dismiss()
             }
-            .keyboardShortcut(.cancelAction)
+                             .keyboardShortcut(.cancelAction)
         }
         .padding(16)
     }
-
+    
     private var selectionCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(selected.count > 1 ? "\(selected.count) randonnées au même départ"
-                                        : "Départ de la randonnée")
-                    .font(.headline)
+                     : "Départ de la randonnée")
+                .font(.headline)
                 Spacer()
                 ViewerIconButton(icon: "xmark", help: "Fermer",
                                  hoverColor: .primary, size: 26, onLight: true) {
@@ -412,11 +412,11 @@ struct GlobalMapSheet: View {
             Text(text).font(.callout)
         }
     }
-
+    
     private var legendCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Légende").font(.headline)
-
+            
             VStack(alignment: .leading, spacing: 6) {
                 Text("Difficulté des repères et des tracés")
                     .font(.caption).foregroundStyle(.secondary)
@@ -430,7 +430,7 @@ struct GlobalMapSheet: View {
                     }
                 }
             }
-
+            
             legendRow("Plusieurs randonnées au même départ") {
                 Text("3")
                     .font(.caption2.bold())
@@ -458,7 +458,7 @@ struct GlobalMapSheet: View {
         .padding(12)
         .transition(.opacity)
     }
-
+    
     private var emptyState: some View {
         let none = visible.isEmpty
         return VStack(spacing: 8) {
@@ -470,9 +470,9 @@ struct GlobalMapSheet: View {
             Text(none
                  ? "Change la période ou le filtre Faites / Prévues."
                  : "Les \(visible.count) randonnée(s) de cette sélection n'ont ni fichier GPX lisible, ni coordonnées de départ reconnues.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
         }
         .padding(24)
         .frame(maxWidth: 380)
@@ -480,7 +480,7 @@ struct GlobalMapSheet: View {
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.08)))
         .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
     }
-
+    
     private func loadTracks() async {
         let items: [(UUID, URL)] = store.hikes.compactMap { h in
             store.gpxURL(for: h).map { (h.id, $0) }

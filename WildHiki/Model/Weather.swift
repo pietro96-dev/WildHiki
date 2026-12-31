@@ -8,10 +8,10 @@ enum Weather {
         ("cloud.rain.fill", "pluie"), ("cloud.bolt.rain.fill", "orages"),
         ("snowflake", "neige"), ("cloud.fog.fill", "brouillard")
     ]
-
+    
     private static let negations = [" pas ", " sans ", " aucun", " plus de ", " ni "]
     private static let separators = CharacterSet(charactersIn: "/,;+()")
-
+    
     private static func segments(of text: String) -> [String] {
         var t = text.lowercased()
             .folding(options: .diacriticInsensitive, locale: .current)
@@ -22,7 +22,7 @@ enum Weather {
         return t.components(separatedBy: separators)
             .map { " " + $0.trimmingCharacters(in: .whitespaces) }
     }
-
+    
     private static func mentions(_ words: [String], in segments: [String]) -> Bool {
         segments.contains { segment in
             words.contains { word in
@@ -32,7 +32,7 @@ enum Weather {
             }
         }
     }
-
+    
     static func guess(from text: String) -> Weather {
         let s = segments(of: text)
         if mentions(["orage"], in: s) { return .storm }
@@ -47,7 +47,7 @@ enum Weather {
         if sun { return .sun }
         return .unknown
     }
-
+    
     var icon: String {
         switch self {
         case .storm: return "cloud.bolt.rain.fill"

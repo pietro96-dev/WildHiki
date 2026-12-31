@@ -44,12 +44,12 @@ nonisolated enum GPXLoader {
             return RouteData(error: "Fichier vide ou illisible")
         }
         if data.starts(with: [0xEF, 0xBB, 0xBF]) { data.removeFirst(3) }
-
+        
         let parser = XMLParser(data: data)
         let delegate = Delegate()
         parser.delegate = delegate
         let ok = parser.parse()
-
+        
         guard delegate.points.count > 1 else {
             if !ok, let e = parser.parserError {
                 return RouteData(error: "XML invalide : \(e.localizedDescription)")
@@ -58,7 +58,7 @@ nonisolated enum GPXLoader {
         }
         return build(delegate.points)
     }
-
+    
     static func gainLoss(_ e: [Double], threshold: Double = 3) -> (Double, Double) {
         guard var ref = e.first else { return (0, 0) }
         var up = 0.0, down = 0.0
@@ -68,7 +68,7 @@ nonisolated enum GPXLoader {
         }
         return (up, down)
     }
-
+    
     static func build(_ pts: [GPXPoint]) -> RouteData {
         var cumulative = [Double](repeating: 0, count: pts.count)
         var prev = CLLocation(latitude: pts[0].coord.latitude, longitude: pts[0].coord.longitude)
@@ -78,7 +78,7 @@ nonisolated enum GPXLoader {
             prev = cur
         }
         let total = cumulative[pts.count - 1]
-
+        
         let totalKm = total / 1000
         let step = [1, 2, 5, 10, 20, 50].first { totalKm / Double($0) <= 12 } ?? 50
         var marks: [KmMark] = []
@@ -91,7 +91,7 @@ nonisolated enum GPXLoader {
                 nextKm += step
             }
         }
-
+        
         var elevs: [Double]?
         let withEle = pts.filter { $0.ele != nil }.count
         if Double(withEle) >= 0.9 * Double(pts.count),
@@ -103,7 +103,7 @@ nonisolated enum GPXLoader {
             }
             elevs = arr
         }
-
+        
         var profile: [ProfilePoint] = []
         var up = 0.0, down = 0.0
         if let elevs {
@@ -123,37 +123,37 @@ nonisolated enum GPXLoader {
             }
             (up, down) = gainLoss(smooth)
         }
-
+        
         var minutes: Int?
         let times = pts.compactMap(\.time)
         if let a = times.first, let b = times.last, b > a {
             minutes = Int((b.timeIntervalSince(a) / 60).rounded())
         }
-
+        
         return RouteData(coords: pts.map(\.coord), profile: profile, kmMarks: marks,
                          totalKm: total / 1000,
                          ascent: (up * 10).rounded() / 10,
                          descent: (down * 10).rounded() / 10,
                          durationMinutes: minutes, error: nil, startDate: times.first)
     }
-
+    
     private final class Delegate: NSObject, XMLParserDelegate {
         var points: [GPXPoint] = []
         private var inPoint = false
         private var captureTag: String?
         private var buffer = ""
-
+        
         private let isoFrac: ISO8601DateFormatter = {
             let f = ISO8601DateFormatter()
             f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
             return f
         }()
         private let isoPlain = ISO8601DateFormatter()
-
+        
         private func tag(_ name: String) -> String {
             (name.split(separator: ":").last.map(String.init) ?? name).lowercased()
         }
-
+        
         func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?,
                     qualifiedName: String?, attributes: [String: String] = [:]) {
             let t = tag(name)
@@ -161,7 +161,7 @@ nonisolated enum GPXLoader {
                 let attrs = Dictionary(uniqueKeysWithValues: attributes.map { ($0.key.lowercased(), $0.value) })
                 guard let lat = attrs["lat"].flatMap({ Double($0.replacingOccurrences(of: ",", with: ".")) }),
                       let lon = attrs["lon"].flatMap({ Double($0.replacingOccurrences(of: ",", with: ".")) })
-                else { return }
+                        else { return }
                 points.append(GPXPoint(coord: CLLocationCoordinate2D(latitude: lat, longitude: lon),
                                        ele: nil, time: nil))
                 inPoint = true
@@ -170,11 +170,11 @@ nonisolated enum GPXLoader {
                 buffer = ""
             }
         }
-
+        
         func parser(_ parser: XMLParser, foundCharacters string: String) {
             if captureTag != nil { buffer += string }
         }
-
+        
         func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?,
                     qualifiedName qName: String?) {
             let t = tag(name)

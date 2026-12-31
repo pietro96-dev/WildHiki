@@ -4,7 +4,7 @@ struct StatChip: View {
     let icon: String
     let value: String
     var color: Color = HoverTheme.color
-
+    
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: icon)

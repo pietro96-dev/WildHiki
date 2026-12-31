@@ -10,7 +10,7 @@ struct ViewerIconButton: View {
     let action: () -> Void
     @State private var hovering = false
     @Environment(\.isEnabled) private var isEnabled
-
+    
     var body: some View {
         Button(action: action) {
             Image(systemName: icon)

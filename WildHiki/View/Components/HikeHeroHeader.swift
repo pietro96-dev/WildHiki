@@ -5,12 +5,12 @@ struct HikeHeroHeader: View {
     @EnvironmentObject var store: HikeStore
     let hike: Hike
     var onMarkDone: () -> Void
-
+    
     @State private var image: NSImage?
-
+    
     var body: some View {
         let coverURL = store.coverURL(for: hike)
-
+        
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 if !hike.difficulty.isEmpty {
@@ -27,13 +27,13 @@ struct HikeHeroHeader: View {
                         .background(.regularMaterial, in: Capsule())
                 }
             }
-
+            
             Text(hike.name)
                 .font(.largeTitle.bold())
                 .lineLimit(2)
                 .foregroundStyle(.white)
                 .shadow(radius: 3)
-
+            
             Text([hike.date.longText, hike.canton].filter { !$0.isEmpty }.joined(separator: " · "))
                 .foregroundStyle(.white.opacity(0.9))
                 .shadow(radius: 2)
@@ -54,7 +54,7 @@ struct HikeHeroHeader: View {
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .task(id: coverURL) { await loadImage(coverURL) }
     }
-
+    
     private var backdrop: some View {
         ZStack {
             if let image {
@@ -69,7 +69,7 @@ struct HikeHeroHeader: View {
                 startPoint: .center, endPoint: .bottom)
         }
     }
-
+    
     private func loadImage(_ url: URL?) async {
         image = nil
         guard let url else { return }

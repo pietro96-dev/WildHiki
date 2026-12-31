@@ -13,14 +13,14 @@ nonisolated struct GPXInfo {
 }
 
 extension HikeStore {
-
+    
     // MARK: Fichier illisible
-
+    
     func showRecoveryAlert() {
         let snap = latestValidSnapshot()
         recovery = RecoveryIssue(snapshotDate: snap?.date, snapshotCount: snap?.hikes.count ?? 0)
     }
-
+    
     private func latestValidSnapshot() -> (date: String, hikes: [Hike])? {
         for f in snapshotFiles() {
             guard let data = try? Data(contentsOf: f.url),
@@ -29,21 +29,21 @@ extension HikeStore {
         }
         return nil
     }
-
+    
     func restoreLatestSnapshot() -> String {
         guard let snap = latestValidSnapshot() else { return "Aucune sauvegarde valide trouvée." }
         if let failure = replaceKeepingCopy(snap.hikes, prefix: "randos.corrompu") { return failure }
         return "Sauvegarde du \(snap.date) restaurée : \(snap.hikes.count) randonnée(s). Le fichier abîmé a été gardé (randos.corrompu-….json)."
     }
-
+    
     // MARK: Reconstitution
-
+    
     func reconstructFromFiles() async -> String {
         let gpxDir = gpxRoot
         var remaining = await Task.detached(priority: .userInitiated) {
             Self.scanGPX(in: gpxDir)
         }.value
-
+        
         let fm = FileManager.default
         let cal = Calendar.current
         let folders = ((try? fm.contentsOfDirectory(
@@ -51,7 +51,7 @@ extension HikeStore {
             options: [.skipsHiddenFiles])) ?? [])
             .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
-
+        
         var rebuilt: [Hike] = []
         for folder in folders {
             let name = folder.lastPathComponent
@@ -77,14 +77,14 @@ extension HikeStore {
             Self.apply(info, to: &h)
             rebuilt.append(h)
         }
-
+        
         guard !rebuilt.isEmpty else {
             return "Rien à reconstituer : aucun dossier dans Medias et aucun GPX dans GPX."
         }
         if let failure = replaceKeepingCopy(rebuilt, prefix: "randos.corrompu") { return failure }
         return "\(rebuilt.count) randonnée(s) reconstituée(s) à partir des dossiers et des GPX. Météo, canton, cotation, accompagnants et remarques sont à refaire (cotation mise à T2 par défaut)."
     }
-
+    
     nonisolated private static func scanGPX(in dir: URL) -> [GPXInfo] {
         let fm = FileManager.default
         let files = ((try? fm.contentsOfDirectory(
@@ -99,7 +99,7 @@ extension HikeStore {
             return GPXInfo(file: url.lastPathComponent, route: route, date: date)
         }
     }
-
+    
     private static func parseFolderName(_ name: String) -> (date: Date, title: String)? {
         let f = posixFormatter("yyyy-MM-dd")
         guard name.count >= 10, let d = f.date(from: String(name.prefix(10))) else { return nil }
@@ -109,7 +109,7 @@ extension HikeStore {
         }
         return (d, rest.isEmpty ? name : rest)
     }
-
+    
     private static func apply(_ info: GPXInfo, to h: inout Hike) {
         h.gpxFile = info.file
         let r = info.route

@@ -5,11 +5,11 @@ struct PhotoTile: View {
     let url: URL
     @State private var image: NSImage?
     @State private var isHovering = false
-
+    
     private var isVideo: Bool {
         videoExtensions.contains(url.pathExtension.lowercased())
     }
-
+    
     var body: some View {
         Color.gray.opacity(0.15)
             .aspectRatio(1, contentMode: .fit)

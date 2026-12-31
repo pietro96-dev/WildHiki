@@ -12,7 +12,7 @@ struct PDFExportOutcome {
 enum HikePDF {
     private static let pageW: CGFloat = 595
     private static let pageH: CGFloat = 842
-
+    
     static func export(hike: Hike, store: HikeStore, to url: URL, photos selected: [URL]? = nil) async -> PDFExportOutcome {
         var warnings: [String] = []
         var route = RouteData()
@@ -33,16 +33,16 @@ enum HikePDF {
                 warnings.append("\(missingTiles) morceau(x) de la carte n'ont pas pu être téléchargés : des zones grises apparaissent.")
             }
         }
-
+        
         let files = store.mediaFiles(for: hike, sort: .name)
         let (picked, total) = pickPhotos(files, cover: hike.coverFile)
         let photos = (selected ?? picked).compactMap { thumbnail($0) }
-
+        
         var box = CGRect(x: 0, y: 0, width: pageW, height: pageH)
         guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else {
             return PDFExportOutcome(error: "impossible de créer le fichier à cet emplacement.")
         }
-
+        
         func add<V: View>(_ view: V) {
             let r = ImageRenderer(content: view)
             r.proposedSize = ProposedViewSize(width: pageW, height: pageH)
@@ -50,7 +50,7 @@ enum HikePDF {
             r.render { _, draw in draw(ctx) }
             ctx.endPDFPage()
         }
-
+        
         add(PDFFirstPage(hike: hike, map: map, profile: route.profile))
         if !hike.remarkFitsOnFirstPage {
             add(PDFRemarkPage(hike: hike))
@@ -66,13 +66,13 @@ enum HikePDF {
         store.mediaFiles(for: hike, sort: .name)
             .filter { imageExtensions.contains($0.pathExtension.lowercased()) }
     }
-
+    
     static func defaultPhotos(from images: [URL], cover: String) -> [URL] {
         pickPhotos(images, cover: cover).0
     }
-
+    
     // MARK: Photos
-
+    
     private static func pickPhotos(_ files: [URL], cover: String, max n: Int = 6) -> ([URL], Int) {
         var imgs = files.filter { imageExtensions.contains($0.pathExtension.lowercased()) }
         let total = imgs.count
@@ -80,7 +80,7 @@ enum HikePDF {
             imgs.insert(imgs.remove(at: i), at: 0)
         }
         guard imgs.count > n else { return (imgs, total) }
-
+        
         var picked: [URL] = []
         if let first = imgs.first, first.lastPathComponent == cover { picked.append(first) }
         let step = Double(imgs.count) / Double(n)
@@ -92,7 +92,7 @@ enum HikePDF {
         }
         return (picked, total)
     }
-
+    
     private static func thumbnail(_ url: URL, maxPixel: Int = 800) -> NSImage? {
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         let opts: [CFString: Any] = [
@@ -103,9 +103,9 @@ enum HikePDF {
         guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else { return nil }
         return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
     }
-
+    
     // MARK: Carte swisstopo
-
+    
     private static func mercator(_ c: CLLocationCoordinate2D, zoom: Int) -> (x: Double, y: Double) {
         let n = 256.0 * pow(2.0, Double(zoom))
         let lat = c.latitude * .pi / 180
@@ -113,7 +113,7 @@ enum HikePDF {
         let y = (1 - log(tan(lat) + 1 / cos(lat)) / .pi) / 2 * n
         return (x, y)
     }
-
+    
     nonisolated private static func fetchTile(z: Int, x: Int, y: Int) async -> Data? {
         let s = "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/\(z)/\(x)/\(y).jpeg"
         guard let url = URL(string: s),
@@ -121,14 +121,14 @@ enum HikePDF {
               (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return data
     }
-
+    
     private static func mapImage(coords: [CLLocationCoordinate2D], outW: Int, outH: Int,
                                  color: NSColor) async -> (NSImage?, Int) {
         guard coords.count > 1 else { return (nil, 0) }
         let norm = coords.map { mercator($0, zoom: 0) }
         guard let minX = norm.map(\.x).min(), let maxX = norm.map(\.x).max(),
               let minY = norm.map(\.y).min(), let maxY = norm.map(\.y).max() else { return (nil, 0) }
-
+        
         var z = 17
         while z > 5 {
             let s = pow(2.0, Double(z))
@@ -140,13 +140,13 @@ enum HikePDF {
         let originX = (minX + maxX) / 2 * scale - Double(outW) / 2
         let originY = (minY + maxY) / 2 * scale - Double(outH) / 2
         let maxTile = Int(scale) - 1
-
+        
         let x0 = max(0, Int(floor(originX / 256)))
         let x1 = min(maxTile, Int(floor((originX + Double(outW)) / 256)))
         let y0 = max(0, Int(floor(originY / 256)))
         let y1 = min(maxTile, Int(floor((originY + Double(outH)) / 256)))
         guard x0 <= x1, y0 <= y1 else { return (nil, 0) }
-
+        
         var datas: [(Int, Int, Data)] = []
         var missing = 0
         await withTaskGroup(of: (Int, Int, Data?).self) { group in
@@ -160,7 +160,7 @@ enum HikePDF {
             }
         }
         guard !datas.isEmpty else { return (nil, missing) }
-
+        
         guard let rep = NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: outW, pixelsHigh: outH,
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -169,9 +169,9 @@ enum HikePDF {
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = gctx
         defer { NSGraphicsContext.restoreGraphicsState() }
-
+        
         // ... le dessin (fond gris, tuiles, tracé, repères, © swisstopo) reste identique ...
-
+        
         let image = NSImage(size: NSSize(width: outW, height: outH))
         image.addRepresentation(rep)
         return (image, missing)
@@ -184,7 +184,7 @@ private struct PDFFirstPage: View {
     let hike: Hike
     let map: NSImage?
     let profile: [ProfilePoint]
-
+    
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
@@ -195,7 +195,7 @@ private struct PDFFirstPage: View {
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
             }
-
+            
             HStack(spacing: 8) {
                 Text(hike.difficulty)
                     .font(.system(size: 12, weight: .bold))
@@ -213,7 +213,7 @@ private struct PDFFirstPage: View {
                         .foregroundStyle(.blue)
                 }
             }
-
+            
             HStack(spacing: 8) {
                 PDFStat(icon: "point.topleft.down.to.point.bottomright.curvepath",
                         label: "Distance", value: hike.distanceText, color: .blue)
@@ -222,7 +222,7 @@ private struct PDFFirstPage: View {
                 PDFStat(icon: "arrow.down.right", label: "Dénivelé −", value: hike.descentText,
                         color: .orange)
             }
-
+            
             VStack(alignment: .leading, spacing: 5) {
                 PDFRow(icon: hike.weatherIcon, color: hike.weatherColor,
                        label: "Météo", value: hike.weather)
@@ -252,18 +252,18 @@ private struct PDFFirstPage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.white, in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.gray.opacity(0.25)))
-
+            
             if let map {
                 Image(nsImage: map)
                     .resizable()
                     .frame(width: 515, height: 210)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
             }
-
+            
             if profile.count > 1 {
                 PDFProfile(points: profile)
             }
-
+            
             if !hike.remark.isEmpty {
                 if hike.remarkFitsOnFirstPage {
                     PDFRemarkBox(text: hike.remark)
@@ -295,7 +295,7 @@ private struct PDFStat: View {
     let label: String
     let value: String
     var color: Color = HoverTheme.color
-
+    
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
@@ -324,7 +324,7 @@ private struct PDFRow: View {
     let label: String
     let value: String
     var small = false
-
+    
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: icon)
@@ -347,15 +347,15 @@ private struct PDFProfile: View {
     let points: [ProfilePoint]
     private let w: CGFloat = 495
     private let h: CGFloat = 80
-
+    
     private func yPos(_ ele: Double, lo: Double, span: Double) -> CGFloat {
         h - CGFloat((ele - lo) / span) * h * 0.9 - h * 0.05
     }
-
+    
     private func pt(_ p: ProfilePoint, lo: Double, span: Double, maxKm: Double) -> CGPoint {
         CGPoint(x: CGFloat(p.km / maxKm) * w, y: yPos(p.ele, lo: lo, span: span))
     }
-
+    
     private func ticks(lo: Double, hi: Double) -> [Double] {
         let span = hi - lo
         let step = [50.0, 100, 200, 250, 500, 1000, 2000].first { span / $0 <= 4 } ?? 2000
@@ -367,7 +367,7 @@ private struct PDFProfile: View {
         }
         return out
     }
-
+    
     var body: some View {
         let eles = points.map(\.ele)
         let lo = eles.min() ?? 0
@@ -379,7 +379,7 @@ private struct PDFProfile: View {
         let tickValues = ticks(lo: lo, hi: hi).filter { abs($0 - hi) > span * 0.12 }
         let peak = points.max(by: { $0.ele < $1.ele })
         let peakPt = peak.map { pt($0, lo: lo, span: span, maxKm: maxKm) }
-
+        
         return VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text("Profil d'altitude").font(.system(size: 11, weight: .bold))
@@ -397,7 +397,7 @@ private struct PDFProfile: View {
                     p.closeSubpath()
                 }
                 .fill(HoverTheme.color.opacity(0.22))
-
+                
                 ForEach(tickValues, id: \.self) { v in
                     Path { p in
                         let y = yPos(v, lo: lo, span: span)
@@ -406,14 +406,14 @@ private struct PDFProfile: View {
                     }
                     .stroke(Color.gray.opacity(0.45), style: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
                 }
-
+                
                 Path { p in
                     guard let f = coords.first else { return }
                     p.move(to: f)
                     for c in coords.dropFirst() { p.addLine(to: c) }
                 }
                 .stroke(HoverTheme.color, lineWidth: 1.5)
-
+                
                 ForEach(tickValues, id: \.self) { v in
                     Text(metersText(v))
                         .font(.system(size: 7.5))
@@ -422,7 +422,7 @@ private struct PDFProfile: View {
                         .background(Color.white.opacity(0.75))
                         .position(x: 24, y: yPos(v, lo: lo, span: span) - 6)
                 }
-
+                
                 if let peak, let peakPt {
                     Circle().fill(Color.red).frame(width: 5, height: 5)
                         .position(peakPt)
@@ -453,7 +453,7 @@ private struct PDFSectionTitle: View {
     let icon: String
     let title: String
     let subtitle: String
-
+    
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: icon)
@@ -474,7 +474,7 @@ private struct PDFPhotosPage: View {
     let hike: Hike
     let photos: [NSImage]
     let total: Int
-
+    
     private func cell(_ img: NSImage) -> some View {
         Image(nsImage: img)
             .resizable()
@@ -483,7 +483,7 @@ private struct PDFPhotosPage: View {
             .clipped()
             .clipShape(RoundedRectangle(cornerRadius: 8))
     }
-
+    
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             PDFSectionTitle(icon: "photo.on.rectangle.angled", title: "Photos",
@@ -509,7 +509,7 @@ private struct PDFPhotosPage: View {
 
 private struct PDFRemarkBox: View {
     let text: String
-
+    
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "text.bubble").foregroundStyle(.orange)
@@ -525,7 +525,7 @@ private struct PDFRemarkBox: View {
 
 private struct PDFRemarkPage: View {
     let hike: Hike
-
+    
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             PDFSectionTitle(icon: "text.bubble", title: "Remarque", subtitle: hike.name)
@@ -544,7 +544,7 @@ private extension Hike {
         let maxChars = topoSource.isEmpty ? 380 : 200
         let maxLines = topoSource.isEmpty ? 6 : 4
         return remark.isEmpty
-            || (remark.count <= maxChars
-                && remark.split(separator: "\n", omittingEmptySubsequences: false).count <= maxLines)
+        || (remark.count <= maxChars
+            && remark.split(separator: "\n", omittingEmptySubsequences: false).count <= maxLines)
     }
 }

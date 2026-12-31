@@ -7,27 +7,27 @@ struct HikeMapSheet: View {
     let route: [CLLocationCoordinate2D]
     let profile: [ProfilePoint]
     let kmMarks: [KmMark]
-
+    
     @AppStorage("mapStyle") private var mapStyle: RouteMapStyle = .swisstopo
     @AppStorage("showKm") private var showKm = true
     @State private var recenter = 0
     @State private var hoverPoint: ProfilePoint?
-
+    
     private var summit: ProfilePoint? { profile.max(by: { $0.ele < $1.ele }) }
-
+    
     private var summitLabel: String? {
         guard let s = summit else { return nil }
         var text = metersText(s.ele)
         if let t = s.time { text += " · " + t.formatted(date: .omitted, time: .shortened) }
         return text
     }
-
+    
     private func label(for p: ProfilePoint) -> String {
         var text = "\(numberText(p.km, maxDecimals: 1)) km · \(metersText(p.ele))"
         if let t = p.time { text += " · " + t.formatted(date: .omitted, time: .shortened) }
         return text
     }
-
+    
     var body: some View {
         VStack(spacing: 0) {
             header
@@ -48,7 +48,7 @@ struct HikeMapSheet: View {
         }
         .frame(width: 1100, height: 780)
     }
-
+    
     private var header: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 6) {
@@ -79,11 +79,11 @@ struct HikeMapSheet: View {
                              hoverColor: .primary, onLight: true) {
                 dismiss()
             }
-            .keyboardShortcut(.cancelAction)
+                             .keyboardShortcut(.cancelAction)
         }
         .padding(16)
     }
-
+    
     private var profileCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {

@@ -16,7 +16,7 @@ extension RouteMapStyle {
             map.addOverlay(layer, level: .aboveRoads)
         }
     }
-
+    
     private var tileLayers: [MKTileOverlay] {
         switch self {
         case .plan:
@@ -28,10 +28,10 @@ extension RouteMapStyle {
                     Self.tile("ch.swisstopo.swisstlm3d-wanderwege", "png", replace: false)]
         }
     }
-
+    
     private static func tile(_ layer: String, _ ext: String, replace: Bool) -> MKTileOverlay {
         let t = MKTileOverlay(urlTemplate:
-            "https://wmts.geo.admin.ch/1.0.0/\(layer)/default/current/3857/{z}/{x}/{y}.\(ext)")
+                                "https://wmts.geo.admin.ch/1.0.0/\(layer)/default/current/3857/{z}/{x}/{y}.\(ext)")
         t.canReplaceMapContent = replace
         t.maximumZ = 18
         return t

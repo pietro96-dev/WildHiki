@@ -5,7 +5,7 @@ struct StatTile: View {
     let label: String
     let value: String
     var color: Color = HoverTheme.color
-
+    
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
@@ -13,7 +13,7 @@ struct StatTile: View {
                 .foregroundStyle(color)
                 .frame(width: 40, height: 40)
                 .background(color.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
-
+            
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
                     .font(.caption).foregroundStyle(.secondary)

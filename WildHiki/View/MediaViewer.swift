@@ -9,7 +9,7 @@ struct MediaViewer: View {
     @State private var trashError: String?
     let isCover: (URL) -> Bool
     let onToggleCover: (URL) -> Void
-
+    
     init(files: [URL], index: Binding<Int?>,
          isCover: @escaping (URL) -> Bool,
          onToggleCover: @escaping (URL) -> Void) {
@@ -18,7 +18,7 @@ struct MediaViewer: View {
         self.isCover = isCover
         self.onToggleCover = onToggleCover
     }
-
+    
     private var items: [URL] { model.items }
     private var current: Int { min(max(index ?? 0, 0), max(items.count - 1, 0)) }
     private var url: URL? { items.indices.contains(current) ? items[current] : nil }
@@ -26,12 +26,12 @@ struct MediaViewer: View {
         guard let url else { return false }
         return model.isVideo(url)
     }
-
+    
     private var viewerSize: CGSize {
         let f = NSScreen.main?.visibleFrame.size ?? CGSize(width: 1400, height: 900)
         return CGSize(width: max(900, f.width * 0.85), height: max(650, f.height * 0.88))
     }
-
+    
     var body: some View {
         VStack(spacing: 0) {
             mediaArea
@@ -58,14 +58,14 @@ struct MediaViewer: View {
         .onChange(of: model.showInfo) { model.loadInfo(at: current) }
         .onDisappear { model.stop() }
     }
-
+    
     private func reload() {
         model.load(at: current)
         model.loadInfo(at: current)
     }
-
+    
     // MARK: Zone principale
-
+    
     private var mediaArea: some View {
         GeometryReader { geo in
             ZStack {
@@ -83,7 +83,7 @@ struct MediaViewer: View {
             if model.showInfo { infoPanel }
         }
     }
-
+    
     @ViewBuilder
     private func mediaContent(size: CGSize) -> some View {
         if isVideo, let url {
@@ -110,7 +110,7 @@ struct MediaViewer: View {
             .transition(.opacity)
         }
     }
-
+    
     private var magnify: some Gesture {
         MagnifyGesture()
             .onChanged { v in
@@ -121,7 +121,7 @@ struct MediaViewer: View {
                 if model.zoom <= 1.01 { model.resetZoom() }
             }
     }
-
+    
     private var drag: some Gesture {
         DragGesture()
             .onChanged { v in
@@ -132,12 +132,12 @@ struct MediaViewer: View {
             }
             .onEnded { _ in model.committedOffset = model.offset }
     }
-
+    
     private func zoomBy(_ factor: CGFloat) {
         guard !isVideo else { return }
         model.zoomBy(factor)
     }
-
+    
     private var shortcuts: some View {
         Group {
             Button("") { model.togglePlayback() }.keyboardShortcut(.space, modifiers: [])
@@ -150,9 +150,9 @@ struct MediaViewer: View {
         .allowsHitTesting(false)
         .frame(width: 0, height: 0)
     }
-
+    
     // MARK: Barre du haut
-
+    
     private var topBar: some View {
         ZStack {
             VStack(spacing: 2) {
@@ -165,23 +165,23 @@ struct MediaViewer: View {
             .padding(.horizontal, 14).padding(.vertical, 6)
             .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 14))
             .foregroundStyle(.white)
-
+            
             HStack {
                 ViewerIconButton(icon: "trash", help: "Mettre à la corbeille (⌘⌫)", hoverColor: .red) {
                     confirmDelete = true
                 }
                 .keyboardShortcut(.delete, modifiers: .command)
                 .disabled(store.isReadOnly)
-
+                
                 Spacer()
-
+                
                 HStack(spacing: 8) {
                     if !isVideo, let url {
                         let active = isCover(url)
                         ViewerIconButton(
                             icon: active ? "star.fill" : "star",
                             help: active ? "Revenir à la couverture automatique"
-                                         : "Définir comme photo de couverture",
+                            : "Définir comme photo de couverture",
                             hoverColor: .yellow,
                             activeColor: active ? .yellow : nil
                         ) {
@@ -189,15 +189,15 @@ struct MediaViewer: View {
                         }
                         .disabled(store.isReadOnly)
                     }
-
+                    
                     ViewerIconButton(
                         icon: model.showInfo ? "info.circle.fill" : "info.circle",
                         help: model.showInfo ? "Masquer les informations (I)"
-                                             : "Afficher les informations du média (I)"
+                        : "Afficher les informations du média (I)"
                     ) {
                         model.toggleInfo()
                     }
-
+                    
                     ViewerIconButton(icon: "xmark", help: "Fermer (Échap)") {
                         index = nil
                     }
@@ -207,7 +207,7 @@ struct MediaViewer: View {
         }
         .padding(14)
     }
-
+    
     private var infoPanel: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Informations").font(.headline)
@@ -227,7 +227,7 @@ struct MediaViewer: View {
         .padding(.top, 62)
         .transition(.opacity)
     }
-
+    
     private func navButton(_ icon: String, _ delta: Int, _ key: KeyEquivalent) -> some View {
         ViewerIconButton(
             icon: icon,
@@ -240,9 +240,9 @@ struct MediaViewer: View {
         .keyboardShortcut(key, modifiers: [])
         .padding()
     }
-
+    
     // MARK: Bande de miniatures
-
+    
     private var strip: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
@@ -269,9 +269,9 @@ struct MediaViewer: View {
         .frame(height: 76)
         .background(Color.black)
     }
-
+    
     // MARK: Suppression
-
+    
     private func deleteCurrent() {
         guard let file = url else { return }
         let old = index

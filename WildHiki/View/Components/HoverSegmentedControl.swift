@@ -4,9 +4,9 @@ struct HoverSegmentedControl<Option: Hashable>: View {
     let options: [Option]
     @Binding var selection: Option
     let label: (Option) -> String
-
+    
     @State private var hovered: Option?
-
+    
     var body: some View {
         HStack(spacing: 2) {
             ForEach(options, id: \.self) { option in
@@ -38,7 +38,7 @@ struct HoverSegmentedControl<Option: Hashable>: View {
         .background(Color.gray.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
         .animation(.easeInOut(duration: 0.12), value: hovered)
     }
-
+    
     private func fill(isSelected: Bool, isHovered: Bool) -> Color {
         if isSelected { return HoverTheme.color }
         return isHovered ? HoverTheme.hoverFill : .clear
