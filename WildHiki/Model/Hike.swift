@@ -54,7 +54,9 @@ struct Hike: Identifiable, Codable, Hashable {
     var durationText: String { durationString(durationMinutes) }
     
     var cantons: [String] {
-        canton.split(separator: "/").map { String($0).trimmingCharacters(in: .whitespaces) }
+        canton.split(separator: "/")
+            .map { String($0).trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
     }
     
     var topLevel: Int { Cotation.level(difficulty) }
