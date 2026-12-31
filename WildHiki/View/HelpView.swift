@@ -151,16 +151,17 @@ struct HelpView: View {
             HelpBullet("Une remarque longue passe sur une page dédiée pour ne jamais être coupée.")
             HelpBullet("**Page photos** : les photos choisies, dans l'ordre que tu as défini.")
             HelpBullet("La carte est téléchargée au moment de l'export : une connexion Internet est nécessaire pour qu'elle apparaisse.")
-            HelpBullet("Si la carte n'a pas pu être téléchargée (pas de connexion, GPX illisible, randonnée hors de Suisse), le PDF est quand même créé et une alerte **PDF créé, avec une réserve** t'explique ce qui manque.")
+            HelpBullet("Si la carte n'a pas pu être téléchargée (pas de connexion, GPX illisible, randonnée hors de Suisse) ou si une photo est illisible, le PDF est quand même créé et une alerte **PDF créé, avec une réserve** t'explique ce qui manque.")
         }
     }
     
     private var backupPage: some View {
         HelpPage(title: "Sauvegardes et données", icon: "externaldrive") {
             HelpText("Tes données sont dans **Documents/MesRandos** : le fichier randos.json (la liste), et les dossiers Medias, GPX et Sauvegardes. L'icône disque au-dessus de la liste ouvre le menu des sauvegardes.")
-            HelpBullet("**Copie automatique** : une copie de randos.json est faite chaque jour à l'ouverture. Les 7 plus récentes sont gardées. Si la copie ne peut pas être créée, l'app te le signale.")
+            HelpBullet("**Copie automatique** : une copie de randos.json est faite chaque jour, à l'ouverture de l'app, et aussi quand tu y reviens après un changement de jour. Les 7 plus récentes sont gardées. Si la copie ne peut pas être créée, l'app te le signale.")
             HelpBullet("**Exporter une sauvegarde complète (zip)** : c'est la sauvegarde manuelle. Elle contient tout : la liste, les photos, les vidéos et les GPX. Tu choisis où l'enregistrer, en dehors du dossier MesRandos, et l'app ne la supprime jamais. Si tu remplaces un zip existant, l'ancien n'est remplacé qu'une fois le nouveau terminé. Fais-le de temps en temps et garde le zip ailleurs que sur ton Mac.")
-            HelpBullet("**Restaurer** : depuis une copie automatique (seule la liste est remplacée) ou depuis un zip (la liste est remplacée, et les photos, vidéos et GPX manquants sont ajoutés). L'état d'avant est toujours gardé dans un fichier à part, et aucun fichier existant n'est écrasé.")
+            HelpBullet("Les anciennes copies manuelles de la liste, faites avec une version antérieure à la 1.3.0, restent proposées dans le menu des copies et ne sont jamais supprimées.")
+            HelpBullet("Pendant une sauvegarde ou une restauration, un message de progression s'affiche et les boutons et raccourcis qui modifient les randonnées sont désactivés jusqu'à la fin.")
             HelpBullet("Si randos.json est illisible, l'app ne l'écrase pas et te propose de restaurer la dernière sauvegarde valide ou de reconstituer la liste depuis tes GPX et tes dossiers de médias.")
             HelpBullet("Tant que les données n'ont pas pu être chargées, une bannière orange **Données non chargées** s'affiche au-dessus de la liste : rien n'est enregistré, et le bouton **Réparer…** rouvre les options de récupération.")
             HelpBullet("Si l'enregistrement devient impossible (disque plein, dossier inaccessible), une bannière orange **Enregistrement impossible** s'affiche. Les modifications, les imports de photos et de GPX et les suppressions sont refusés, pour que l'app ne montre jamais autre chose que ce qui est enregistré. Tu peux continuer à consulter tes randonnées et à exporter un PDF ou un zip. Une fois le problème réglé, le bouton **Réessayer** lève le blocage.")
