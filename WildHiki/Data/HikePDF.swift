@@ -170,7 +170,60 @@ enum HikePDF {
         NSGraphicsContext.current = gctx
         defer { NSGraphicsContext.restoreGraphicsState() }
         
-        // ... le dessin (fond gris, tuiles, tracé, repères, © swisstopo) reste identique ...
+        let H = Double(outH)
+        NSColor(white: 0.88, alpha: 1).setFill()
+        NSRect(x: 0, y: 0, width: CGFloat(outW), height: CGFloat(outH)).fill()
+
+        for (tx, ty, d) in datas {
+            guard let img = NSImage(data: d) else { continue }
+            let rx = Double(tx * 256) - originX
+            let ry = H - (Double((ty + 1) * 256) - originY)
+            img.draw(in: NSRect(x: rx, y: ry, width: 256, height: 256))
+        }
+
+        func point(_ c: CLLocationCoordinate2D) -> NSPoint {
+            let m = mercator(c, zoom: zoom)
+            return NSPoint(x: m.x - originX, y: H - (m.y - originY))
+        }
+
+        let path = NSBezierPath()
+        path.move(to: point(coords[0]))
+        let step = max(1, coords.count / 2000)
+        for i in stride(from: step, to: coords.count, by: step) {
+            path.line(to: point(coords[i]))
+        }
+        path.line(to: point(coords[coords.count - 1]))
+        path.lineJoinStyle = .round
+        path.lineCapStyle = .round
+        NSColor.white.setStroke()
+        path.lineWidth = 8
+        path.stroke()
+        color.setStroke()
+        path.lineWidth = 4.5
+        path.stroke()
+
+        func dot(_ p: NSPoint, _ color: NSColor) {
+            let r: CGFloat = 10
+            NSColor.white.setFill()
+            NSBezierPath(ovalIn: NSRect(x: p.x - r - 2.5, y: p.y - r - 2.5,
+                                        width: 2 * r + 5, height: 2 * r + 5)).fill()
+            color.setFill()
+            NSBezierPath(ovalIn: NSRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)).fill()
+        }
+        let first = coords[0], last = coords[coords.count - 1]
+        let gap = CLLocation(latitude: first.latitude, longitude: first.longitude)
+            .distance(from: CLLocation(latitude: last.latitude, longitude: last.longitude))
+        if gap >= 100 { dot(point(last), NSColor(white: 0.15, alpha: 1)) }
+        dot(point(first), NSColor(red: 0.15, green: 0.7, blue: 0.3, alpha: 1))
+
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.darkGray
+        ]
+        let text = "© swisstopo" as NSString
+        let size = text.size(withAttributes: attrs)
+        NSColor.white.withAlphaComponent(0.8).setFill()
+        NSRect(x: CGFloat(outW) - size.width - 14, y: 6, width: size.width + 8, height: size.height + 2).fill()
+        text.draw(at: NSPoint(x: CGFloat(outW) - size.width - 10, y: 7), withAttributes: attrs)
         
         let image = NSImage(size: NSSize(width: outW, height: outH))
         image.addRepresentation(rep)

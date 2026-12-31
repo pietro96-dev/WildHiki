@@ -30,17 +30,17 @@
         {
           "target": "WildHiki",
           "exclusions": [
+            "DataFormatTests.swift",
             "GPXLoaderTests.swift",
             "HikeStoreTests.swift",
-            "Support/DataFormatTests.swift",
             "Support/TestSupport.swift",
           ],
         }, {
           "target": "WildHikiTests",
           "inclusions": [
+            "DataFormatTests.swift",
             "GPXLoaderTests.swift",
             "HikeStoreTests.swift",
-            "Support/DataFormatTests.swift",
             "Support/TestSupport.swift",
           ],
         },
