@@ -1,6 +1,6 @@
 # WildHiki — Documentation technique
 
-*Mise à jour le 29 décembre 2026, pour la version 1.2.2.*
+*Mise à jour le 31 décembre 2026, pour la version 1.3.0.*
 
 WildHiki est un carnet de randonnées pour macOS, écrit en SwiftUI, pour un usage personnel. Chaque randonnée a une fiche (chiffres, tracé GPX, profil d'altitude, photos, remarque) exportable en PDF. Les données sont des fichiers locaux : pas de compte, pas de serveur.
 
@@ -71,9 +71,10 @@ flowchart LR
 | Dossier | Fichiers (rôle) |
 |---|---|
 | `Model/` | `Hike` (modèle, extensions médias), `Cotation` (niveaux et couleurs CAS), `GPX` (lecture, profil, dénivelés), `Formatting` (nombres, dates, coordonnées), `Weather` (déduction du temps) |
-| `Data/` | `Store` (persistance, médias, sauvegardes), `TrackCache` (tracés de la carte globale), `HikePDF` (export), `ImageLoading` (réduction des images, `ImageCache`), `MediaMetadata` (infos d'un fichier) |
+| `Data/` | `HikeStore` (état, enregistrement, suppression, médias, GPX), `Backup` (copies automatiques, restaurations, zip), `Recovery` (fichier illisible, reconstitution), `TrackCache` (tracés de la carte globale), `HikePDF` (export), `ImageLoading` (réduction des images, `ImageCache`), `MediaMetadata` (infos d'un fichier, date de prise de vue, tri des photos) |
 | `View/` | `ContentView`, `HikeDetailView`, `HikeFormView`, `HikeMapSheet`, `PDFPhotoPicker`, `RouteMapView`, `RouteMapStyle`, `GlobalMapView`, `ElevationProfileView`, `MediaViewer`, `MediaViewerModel`, `StatsView`, `HelpView` |
 | `View/Components/` | `Hover…` (survol, menus, curseur), `FormField`, `HikeHeroHeader`, `HikeRow`, `PhotoTile`, `StatChip`, `StatTile`, `ViewerIconButton`, `WeatherStyle`, `SidebarCollapseFix` |
+| `WildHikiTests/` | `HikeStoreTests`, `GPXLoaderTests`, `DataFormatTests`, `Support/TestSupport` (voir section 8) |
 
 ## 2. Données
 
@@ -94,14 +95,14 @@ La lecture des coordonnées est unique : `coordinate(from:)` (`Formatting.swift`
 
 ```
 ~/Documents/MesRandos/
-├── randos.json                      Liste des randonnées (dates ISO 8601, clés triées)
-├── GPX/                             GPX copiés (jamais déplacés)
-├── Medias/<photoFolder>/            Photos et vidéos d'une randonnée
+├── randos.json                         Liste des randonnées (dates ISO 8601, clés triées)
+├── GPX/                                GPX copiés (jamais déplacés)
+├── Medias/<photoFolder>/               Photos et vidéos d'une randonnée
 ├── Sauvegardes/
-│   ├── randos-AAAA-MM-JJ.json       Copie quotidienne automatique (14 gardées)
-│   └── randos-AAAA-MM-JJ-HHmmss.json  Copie manuelle (jamais supprimée)
-├── randos.avant-restauration-….json État gardé avant une restauration
-└── randos.corrompu-….json           Fichier illisible gardé avant réparation
+│   ├── randos-AAAA-MM-JJ.json          Copie automatique du jour de lancement (7 gardées)
+│   └── randos-AAAA-MM-JJ-HHmmss.json   Anciennes copies manuelles (avant 1.3.0), jamais supprimées
+├── randos.avant-restauration-….json    État gardé avant une restauration
+└── randos.corrompu-….json              Fichier illisible gardé avant réparation
 ```
 
 ```mermaid
@@ -111,16 +112,17 @@ flowchart LR
         M["Photos et vidéos<br/>Medias/"]
         G["Fichiers GPX<br/>GPX/"]
     end
-    A["Copie quotidienne<br/>14 gardées"] --> L
-    B["Copie manuelle"] --> L
+    A["Copie automatique<br/>7 gardées"] --> L
     Z["Export zip complet<br/>tout le dossier MesRandos"] --> L
     Z --> M
     Z --> G
 ```
 
-Un dossier de médias ou un GPX peut être partagé par plusieurs randonnées : à la suppression, il n'est mis à la corbeille que s'il n'est utilisé par aucune autre.
+Un dossier de médias ou un GPX peut être partagé par plusieurs randonnées : à la suppression, il n'est mis à la corbeille que s'il n'est utilisé par aucune autre. Un `photoFolder` valant `.` ou `..` est remplacé par le nom proposé, pour ne jamais viser `Medias` ou `MesRandos`.
 
 ## 3. Le store et l'enregistrement
+
+`HikeStore` est réparti en trois fichiers : `HikeStore.swift` (état, enregistrement, suppression, médias, GPX), `Backup.swift` (copies automatiques, restaurations, zip) et `Recovery.swift` (fichier illisible, reconstitution).
 
 ```mermaid
 sequenceDiagram
@@ -128,11 +130,14 @@ sequenceDiagram
     participant S as HikeStore
     participant D as randos.json
     V->>S: modifie hikes (ajout, update, delete)
-    S->>S: didSet appelle save()
-    alt savingBlocked
-        S-->>V: rien n'est écrit
+    S->>S: didSet
+    alt isReadOnly (non chargé ou écriture en échec)
+        S-->>V: modification annulée, message d'erreur
     else
         S->>D: réécriture complète, atomique
+        alt échec d'écriture
+            S-->>V: modification annulée, writeFailed, message d'erreur
+        end
     end
 ```
 
@@ -140,27 +145,35 @@ sequenceDiagram
 stateDiagram-v2
     [*] --> Demarrage
     Demarrage --> Pret: fichier absent ou lu
-    Demarrage --> Bloque: randos.json illisible
-    Bloque --> Pret: restauration, zip ou reconstitution
-    Pret --> Pret: modification enregistrée
+    Demarrage --> NonCharge: randos.json illisible
+    NonCharge --> Pret: restauration, zip ou reconstitution
+    Pret --> EcritureEnEchec: écriture impossible
+    EcritureEnEchec --> Pret: Réessayer réussit
     Pret : Prêt (écriture active)
-    Bloque : Bloqué (aucune écriture, alerte de récupération)
+    NonCharge : Données non chargées (aucune écriture)
+    EcritureEnEchec : Enregistrement impossible (modifications refusées)
     Demarrage : Démarrage
 ```
 
-Au démarrage, une lecture réussie déclenche `dailySnapshot()` (copie du jour, 14 conservées). Une lecture ratée bloque l'écriture pour ne jamais écraser un fichier abîmé.
+Au démarrage, une lecture réussie déclenche `dailySnapshot()` : une copie du jour de lancement (refaite si elle existe mais est illisible), les 7 plus récentes sont gardées, et un échec de copie est signalé. Une lecture ratée bloque l'écriture pour ne jamais écraser un fichier abîmé. Quand une écriture échoue, le changement est annulé, `writeFailed` passe à vrai et toute modification est refusée jusqu'à « Réessayer ». `isReadOnly` vaut vrai dans les deux cas.
 
-| Méthode | Rôle |
-|---|---|
-| `update(_:)` | Remplace une randonnée (par `id`) |
-| `delete(_:trashFiles:)` | Supprime la fiche ; corbeille optionnelle des médias et du GPX non partagés |
-| `importMedia(_:into:)` | Copie les photos et vidéos (ouvre les dossiers, ignore le reste, renomme les doublons « nom 2 ») |
-| `importGPX(_:)` | Copie dans `GPX/` ; un GPX différent de même nom reçoit un numéro ; `nil` si la copie échoue |
-| `snapshotNow()` | Sauvegarde manuelle de la liste |
-| `restoreSnapshot`, `restoreLatestSnapshot` | Restaurent une sauvegarde ; l'état d'avant est gardé |
-| `prepareZipRestore` puis `applyZipRestore` | Analysent puis restaurent un zip ; médias et GPX manquants sont ajoutés sans rien écraser |
-| `reconstructFromFiles()` | Reconstitue la liste depuis `Medias/` et `GPX/` (cotation T2 par défaut) |
-| `makeZip(of:to:)` | Zip du dossier `MesRandos` |
+| Méthode | Fichier | Rôle |
+|---|---|---|
+| `canModify()` | `HikeStore` | Garde de toute opération qui modifie les données : refuse, avec un message, si les données ne sont pas chargées ou si l'écriture est en échec |
+| `canRestore()` | `HikeStore` | Idem pour les restaurations, refusées seulement si l'écriture est en échec (un fichier illisible doit pouvoir être réparé) |
+| `retrySaving()` | `HikeStore` | Bouton « Réessayer » de la bannière |
+| `update(_:)` | `HikeStore` | Remplace une randonnée (par `id`) |
+| `delete(_:trashFiles:)` | `HikeStore` | Supprime la fiche ; corbeille optionnelle des médias et du GPX non partagés. Refusée avant d'agir si la corbeille est impossible ; si l'enregistrement échoue, les fichiers sont remis en place |
+| `importMedia(_:into:)` | `HikeStore` | Copie les photos et vidéos (ouvre les dossiers, ignore le reste, renomme les doublons « nom 2 ») ; refuse si le dossier n'est pas inscriptible ; supprime le fichier partiel après un échec |
+| `importGPX(_:)` | `HikeStore` | Copie dans `GPX/` ; un GPX différent de même nom reçoit un numéro ; `nil` si la copie échoue ou est refusée |
+| `removeMedia(_:)`, `checkTrashable(_:)` | `HikeStore` | Mise à la corbeille d'un média, après vérification que le dossier est accessible en écriture |
+| `restoreSnapshot` | `Backup` | Restaure une copie automatique ; le fichier actuel est gardé avant (`replaceKeepingCopy`) |
+| `prepareZipRestore` puis `applyZipRestore` | `Backup` | Analysent puis restaurent un zip ; médias et GPX manquants sont déplacés depuis un dossier temporaire sans rien écraser, les échecs sont comptés et signalés |
+| `makeZip(of:to:)` | `Backup` | Zip du dossier `MesRandos` (la seule sauvegarde manuelle, enregistrée où l'utilisateur choisit). Écrit d'abord un fichier provisoire, puis remplace l'ancien : un échec ne détruit jamais un zip existant |
+| `restoreLatestSnapshot` | `Recovery` | Restaure la dernière copie valide ; le fichier abîmé est gardé |
+| `reconstructFromFiles()` | `Recovery` | Reconstitue la liste depuis `Medias/` et `GPX/` (cotation T2 par défaut) |
+
+Toute opération qui remplace la liste passe par `replaceKeepingCopy` : refus si l'écriture est déjà en échec, copie du fichier actuel, remplacement, puis annulation complète si l'écriture échoue. La vue refuse en plus d'enregistrer un zip à l'intérieur du dossier `MesRandos`.
 
 ## 4. GPX et cartes
 
@@ -228,10 +241,14 @@ flowchart TD
 | Ne pas renommer `MesRandos` ni une propriété de `Hike` | Le nom d'une propriété est sa clé dans `randos.json` |
 | Lire chaque champ de `Hike` avec `decodeIfPresent … ?? défaut` | Les anciens fichiers restent lisibles |
 | Noms de fichiers et dates EXIF : `posixFormatter`, `fileDayText`, `fileStampText` (locale `en_US_POSIX`) ; `appLocale` seulement pour l'affichage | Sinon le lien avec les anciens dossiers et sauvegardes est coupé |
-| Ne jamais écrire quand `savingBlocked` est vrai | Ne pas écraser un fichier abîmé |
+| Ne jamais écrire quand `isReadOnly` est vrai (données non chargées ou écriture en échec) | Ne pas écraser un fichier abîmé |
+| Toute opération qui modifie les données commence par `canModify()` (`canRestore()` pour une restauration) et, si elle échoue, laisse tout comme avant | Pas d'état à moitié modifié |
+| Avant de remplacer la liste, garder une copie du fichier actuel (`replaceKeepingCopy`) | Retour en arrière toujours possible |
+| Ne pas changer `randos.json`, `Medias`, `GPX`, `Sauvegardes`, `randos-AAAA-MM-JJ.json`, `randos.avant-restauration-` ni `randos.corrompu-` | Les données et sauvegardes existantes ne seraient plus reconnues ; les tests les protègent |
+| `folder(for:)` ne doit jamais renvoyer `Medias` ni `MesRandos` | La suppression avec corbeille enverrait tout le dossier à la Corbeille |
 | Travail lourd en `Task.detached` ; fonctions appelées de là marquées `nonisolated` | Le projet est isolé sur le thread principal par défaut ; l'oubli donne « Main actor-isolated … nonisolated context » |
 | Lire les coordonnées uniquement avec `coordinate(from:)` | Une lecture locale divergerait entre fiche et carte |
-| `photoFolder` est un nom ; `Hike.suggestedFolder` neutralise « / » et « : » | Noms de dossiers valides |
+| `photoFolder` est un nom ; `Hike.suggestedFolder` neutralise « / » et « : », et `folder(for:)` écarte « . » et « .. » | Noms de dossiers valides |
 | Les valeurs de `RouteMapStyle` et `MediaSort` sont enregistrées dans `@AppStorage` | Changer un libellé réinitialise le choix des utilisateurs |
 | Sélectionner une randonnée depuis ailleurs avec `select(_:)` | Vide les filtres qui la cacheraient |
 | Dans `MediaViewer`, ne charger le média qu'une fois à la suppression | Un double appel relance les vidéos |
@@ -240,7 +257,30 @@ flowchart TD
 
 ## 7. Limites connues et suite
 
-- **Échecs d'écriture silencieux** : si `randos.json` ne peut pas être écrit, ou si une copie ou une mise à la corbeille échoue (`Store`, visionneuse), l'utilisateur n'est pas prévenu. Prévu avec la mise à jour dédiée à la sauvegarde (1.3.0), qui prévoit aussi de limiter les sauvegardes manuelles.
+- **Copies automatiques** : elles ne sont créées qu'au lancement. Si l'app reste ouverte plusieurs jours, aucune nouvelle copie n'est faite avant le prochain lancement.
+- **Fichiers gardés** : `randos.avant-restauration-….json` et `randos.corrompu-….json` ne sont jamais supprimés par l'app (voulu) ; ils se nettoient à la main.
+- **Restauration d'un zip** : le zip est entièrement décompressé dans un dossier temporaire avant la confirmation ; il faut donc de la place pour un gros zip. Les fichiers sont ensuite déplacés, pas copiés.
 - **Fenêtres à taille fixe** (feuilles : formulaire 560 × 720, carte globale 1100 × 680, grande carte 1100 × 780, bilan 700 × 740, choix des photos 860 × 600) : macOS les replace pour qu'elles restent visibles. À revoir plus tard.
 - **Durée GPX** : elle inclut les pauses (voulu, signalé dans le formulaire).
 - **Distribution** : app non notarisée, signature locale (voir [CREER_APP.md](CREER_APP.md)).
+
+## 8. Tests
+
+Les tests utilisent Swift Testing et se lancent avec ⌘U.
+
+| Fichier | Contenu |
+|---|---|
+| `HikeStoreTests` | Enregistrement, copies automatiques, restaurations, zip, reconstitution, imports, échecs d'écriture, suppression |
+| `GPXLoaderTests` | Lecture, distance, repères, durée, altitude et dénivelé, uniquement par `GPXLoader.load(from:)` |
+| `DataFormatTests` | Lecture d'un `randos.json` de la 1.2.2, valeurs par défaut des anciens fichiers, noms des champs enregistrés |
+| `Support/TestSupport` | `Sandbox` (dossier temporaire, droits, nettoyage), `makeHike`, condition `permissionsEnforced` |
+
+Règles pour écrire un test :
+
+- **Vérifier un état** (liste, fichiers, drapeaux), jamais le texte d'un message.
+- **Un `Sandbox` par test** : `let sb = Sandbox(); defer { sb.cleanUp() }`. Aucun test ne touche au vrai dossier `MesRandos`.
+- **Écrire les copies de test directement** au format documenté (`writeSnapshot`), sans passer par la règle du lancement.
+- **Éviter les valeurs limites** : ne pas tomber pile sur un seuil de l'algorithme (300 m, 90 %, 3 m).
+- **Les tests de droits** (`chmod`) sont ignorés en administrateur (`.permissionsEnforced`).
+- **Aucun test ne met de vrais fichiers à la corbeille** : à tester à la main.
+- **Modifier un test uniquement** quand on change volontairement un comportement promis. `lesNomsDesChampsEnregistresNeChangentPas` échoue volontairement quand on ajoute un champ à `Hike` : mettre à jour la liste et ajouter la ligne `decodeIfPresent` correspondante.
