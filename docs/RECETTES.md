@@ -14,6 +14,7 @@ flowchart LR
 
 1. Ajouter la propriété avec une valeur par défaut, puis la ligne `decodeIfPresent … ?? valeurParDéfaut` dans `init(from:)`. Cette ligne protège les anciens fichiers.
 2. Ne jamais renommer une propriété existante : son nom est sa clé dans `randos.json`.
+3. Mettre à jour `DataFormatTests` : la liste des champs enregistrés, le test de lecture complète et le test `toutChampEcritEstRelu`.
 
 ## 2. Modifications courantes
 
@@ -28,6 +29,8 @@ flowchart LR
 | Changer le rayon de regroupement des départs | La valeur 150 (mètres) dans `clusters` de `GlobalMapSheet` |
 | Ajouter un type de temps | `Weather.swift` : un cas, son icône, la condition dans `guess(from:)` (le premier test qui correspond gagne), éventuellement `Weather.chips`. La couleur (`WeatherStyle.swift`) se déduit du nom du symbole |
 | Ajouter une préférence | `@AppStorage("nom") private var … = valeurParDéfaut` dans chaque vue qui la lit : même clé, même valeur |
+| Changer le nombre de copies automatiques | `dailyCopiesToKeep` dans `Backup.swift`, la constante `promisedDailyCopies` de `HikeStoreTests`, `HelpView.swift` et le README |
+| Ajouter une opération qui modifie les données | La commencer par `canModify()`, l'annuler entièrement si elle échoue, puis ajouter un test dans `HikeStoreTests` avec `Sandbox` |
 
 Après toute modification de comportement visible, mettre à jour `HelpView.swift`.
 
@@ -48,7 +51,8 @@ Après toute modification de comportement visible, mettre à jour `HelpView.swif
 
 ```mermaid
 flowchart TD
-    A["develop<br/>correctifs, un par un"] --> B["Version dans Xcode<br/>Target > General"]
+    A["develop<br/>correctifs, un par un"] --> T["Tous les tests<br/>⌘U"]
+    T --> B["Version dans Xcode<br/>Target > General"]
     B --> C["Documentation et HelpView"]
     C --> D["git cliff --unreleased --tag vX.Y.Z<br/>texte réécrit à la main"]
     D --> E["docs/CHANGELOG.md<br/>commit docs(changelog)"]
@@ -78,7 +82,10 @@ git switch develop
 4. Saisir un canton vide, un nom avec « / » ou « : », un départ à virgule décimale (`46,330880, 7,290696`).
 5. Ouvrir la visionneuse : navigation, zoom, vidéo, suppression d'un fichier.
 6. Exporter un PDF avec et sans photos, avec et sans remarque longue, avec et sans réseau (alerte « avec une réserve »).
-7. Créer une sauvegarde manuelle, exporter un zip, puis restaurer chacun.
+7. Exporter un zip (aussi par-dessus un zip existant), puis le restaurer ; restaurer une copie automatique depuis le menu des sauvegardes.
 8. Corrompre une copie de `randos.json` : l'alerte de récupération apparaît et rien n'est écrasé.
 9. Vérifier le mode sombre, le menu Aide et les raccourcis (⌘N, ⌘F, ⌘E, ⌘⌫, ⌘?).
 10. Installer l'app sur un second compte macOS et lancer le premier démarrage.
+11. Rendre le dossier `MesRandos` non modifiable (`chmod 555`) : la bannière « Enregistrement impossible » apparaît et les modifications sont refusées ; après `chmod 755`, « Réessayer » la retire.
+12. Supprimer une randonnée avec mise à la corbeille : le dossier de photos et le GPX sont dans la Corbeille (aucun test automatique ne le vérifie).
+13. Lancer les tests (⌘U) : tous passent.
