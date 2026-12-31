@@ -57,7 +57,7 @@ Pour utiliser WildHiki sans Xcode, télécharge l'app prête à l'emploi.
 4. Ouvre l'app. macOS la refuse la première fois, car elle n'est pas notarisée : va dans **Réglages Système > Confidentialité et sécurité**, puis clique sur **Ouvrir quand même**.
 5. Autorise l'accès au dossier **Documents** quand macOS le demande : l'app y enregistre ses données dans `~/Documents/MesRandos/`.
 
-Ces deux étapes (blocage au premier lancement et accès à Documents) ne se produisent qu'une fois.
+Le blocage au premier lancement et la demande d'accès à Documents peuvent revenir après une mise à jour, car macOS contrôle de nouveau chaque fichier téléchargé.
 
 **Mise à jour.** Télécharge le nouveau zip et remplace `WildHiki.app` dans **Applications**. Les données dans `~/Documents/MesRandos/` ne sont pas touchées. Avant une mise à jour, tu peux exporter une sauvegarde complète en zip depuis le menu des sauvegardes de l'app.
 
@@ -77,6 +77,8 @@ Aucune donnée n'est envoyée sur Internet. L'application enregistre tout en loc
 
 Le dépôt ne contient aucune donnée de randonnée, à part l'exemple de PDF et les captures d'écran de la documentation.
 
+Les copies automatiques protègent seulement la liste des randonnées. Pense à exporter de temps en temps une sauvegarde complète (zip) depuis le menu des sauvegardes de l'app, et à la garder ailleurs que sur ton Mac : elle contient aussi les photos, les vidéos et les GPX.
+
 ## Documentation
 
 - [Documentation technique](docs/DOCUMENTATION_TECHNIQUE.md) : architecture, modèle de données, fonctionnement des cartes, du PDF, des sauvegardes et des tests, règles à ne pas casser.
@@ -92,7 +94,7 @@ WildHiki/
 ├── Data/ HikeStore (avec Backup et Recovery), cache des tracés, génération du PDF, chargement des images et métadonnées
 └── View/ Vues SwiftUI (liste, fiche, formulaire, cartes, visionneuse, bilan, aide)
     └── Components/ Composants réutilisables (survols, tuiles, indicateurs, champs)
-WildHikiTests/ Tests unitaires (store, GPX, format des données)
+WildHikiTests/ Tests unitaires (store, GPX, format des données, PDF)
 ```
 
 ## Utilisation de l'IA dans ce projet
