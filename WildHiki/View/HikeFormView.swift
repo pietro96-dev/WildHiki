@@ -19,6 +19,8 @@ struct HikeFormView: View {
     @State private var gpxNotice: String?
     @State private var originalFolder = ""
     @State private var saveError: String?
+    @State private var initialHike: Hike?
+    @State private var confirmDiscard = false
     
     private var hours: Binding<Int> {
         Binding(get: { hike.durationMinutes / 60 },
@@ -56,6 +58,7 @@ struct HikeFormView: View {
         .focusEffectDisabled()
         .task(id: hike.gpxFile) { await loadSuggestion() }
         .onAppear {
+            initialHike = hike
             originalFolder = hike.photoFolder
             refreshMedia()
         }
@@ -75,6 +78,16 @@ struct HikeFormView: View {
             Button("OK") {}
         } message: {
             Text(saveError ?? "")
+        }
+        .confirmationDialog("Abandonner les modifications ?",
+                            isPresented: $confirmDiscard,
+                            titleVisibility: .visible) {
+            Button("Abandonner", role: .destructive) { discard() }
+            Button("Continuer à modifier", role: .cancel) {}
+        } message: {
+            Text(addedURLs.isEmpty
+                 ? "Les changements saisis ne seront pas enregistrés."
+                 : "Les changements ne seront pas enregistrés et les photos et vidéos ajoutées pendant cette session seront mises à la Corbeille.")
         }
     }
     
@@ -98,10 +111,7 @@ struct HikeFormView: View {
                     .foregroundStyle(.orange)
             }
             Spacer()
-            Button("Annuler") {
-                for url in addedURLs { store.removeMedia(url) }
-                dismiss()
-            }
+            Button("Annuler") { cancel() }
             .buttonStyle(.hover)
             .keyboardShortcut(.cancelAction)
             Button("Enregistrer") {
@@ -706,6 +716,20 @@ struct HikeFormView: View {
             let lastLine = new.split(separator: "\n", omittingEmptySubsequences: false).last.map(String.init) ?? ""
             if lastLine == "- " { hike.remark = String(new.dropLast(2)) + "• " }
         }
+    }
+    
+    private var hasChanges: Bool {
+        guard let initialHike else { return false }
+        return hike != initialHike || !addedURLs.isEmpty || !toTrash.isEmpty
+    }
+    
+    private func cancel() {
+        if hasChanges { confirmDiscard = true } else { discard() }
+    }
+    
+    private func discard() {
+        for url in addedURLs { store.removeMedia(url) }
+        dismiss()
     }
 }
 
