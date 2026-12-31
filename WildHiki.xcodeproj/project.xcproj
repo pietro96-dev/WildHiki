@@ -34,6 +34,7 @@
             "GPXLoaderTests.swift",
             "HikePDFTests.swift",
             "HikeStoreTests.swift",
+            "HikeTests.swift",
             "Support/TestSupport.swift",
           ],
         }, {
@@ -43,6 +44,7 @@
             "GPXLoaderTests.swift",
             "HikePDFTests.swift",
             "HikeStoreTests.swift",
+            "HikeTests.swift",
             "Support/TestSupport.swift",
           ],
         },
