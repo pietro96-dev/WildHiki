@@ -68,6 +68,25 @@ struct HikeStoreTests {
         #expect(store.snapshots.first?.count == 1)
     }
     
+    @Test func uneCopieEstCreeeUneSeuleFoisParJourQuandLAppResteOuverte() {
+        let sb = Sandbox(); defer { sb.cleanUp() }
+        let store = sb.makeStore()
+        store.hikes.append(makeHike("A"))
+        
+        #expect(store.dailySnapshot())
+        #expect(store.dailySnapshot() == false)
+        #expect(sb.names(in: sb.snapshotsDir).count == 1)
+    }
+    
+    @Test func aucuneCopieNEstFaiteQuandLesDonneesNeSontPasChargees() throws {
+        let sb = Sandbox(); defer { sb.cleanUp() }
+        try sb.corruptDataFile()
+        let store = sb.makeStore()
+        
+        #expect(store.dailySnapshot() == false)
+        #expect(sb.names(in: sb.snapshotsDir).isEmpty)
+    }
+    
     @Test func seulesLesCopiesQuotidiennesLesPlusRecentesSontGardees() throws {
         let sb = Sandbox(); defer { sb.cleanUp() }
         try sb.write("[]", to: sb.dataFile)
