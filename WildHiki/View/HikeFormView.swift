@@ -29,6 +29,10 @@ struct HikeFormView: View {
                 set: { hike.durationMinutes = (hike.durationMinutes / 60) * 60 + min(max($0, 0), 59) })
     }
     
+    private var trimmedName: String {
+        hike.name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    
     var body: some View {
         VStack(spacing: 0) {
             titleBar
@@ -79,7 +83,7 @@ struct HikeFormView: View {
     private var titleBar: some View {
         HStack {
             Image(systemName: "mountain.2.fill").font(.title2).foregroundStyle(.tint)
-            Text(hike.name.isEmpty ? "Nouvelle randonnée" : hike.name)
+            Text(trimmedName.isEmpty ? "Nouvelle randonnée" : trimmedName)
                 .font(.title2.bold()).lineLimit(1)
             Spacer()
         }
@@ -88,7 +92,7 @@ struct HikeFormView: View {
     
     private var buttonBar: some View {
         HStack {
-            if hike.name.isEmpty {
+            if trimmedName.isEmpty {
                 Label("Le nom est obligatoire", systemImage: "exclamationmark.circle")
                     .font(.caption)
                     .foregroundStyle(.orange)
@@ -105,7 +109,7 @@ struct HikeFormView: View {
             }
             .keyboardShortcut(.defaultAction)
             .buttonStyle(.hoverProminent)
-            .disabled(hike.name.isEmpty)
+            .disabled(trimmedName.isEmpty)
         }
         .padding(14)
     }
@@ -512,6 +516,7 @@ struct HikeFormView: View {
         if hike.photoFolder.isEmpty {
             hike.photoFolder = Hike.suggestedFolder(date: hike.date, name: hike.name)
         }
+        hike.name = trimmedName
         guard !store.isReadOnly, store.checkTrashable(toTrash), onSave(hike) else {
             reportSaveError()
             return
