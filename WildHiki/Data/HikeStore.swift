@@ -321,11 +321,7 @@ final class HikeStore: ObservableObject {
     
     @discardableResult
     func removeMedia(_ url: URL) -> Bool {
-        guard canModify() else { return false }
-        guard canTrash(url) else {
-            errorMessage = "« \(url.lastPathComponent) » ne peut pas être mis à la corbeille : le dossier n'est pas accessible en écriture."
-            return false
-        }
+        guard canModify(), checkTrashable([url]) else { return false }
         do {
             try FileManager.default.trashItem(at: url, resultingItemURL: nil)
             return true
