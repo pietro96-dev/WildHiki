@@ -13,6 +13,7 @@ struct WildHikiApp: App {
                 .frame(minWidth: 720)
         }
         .commands {
+            CommandGroup(replacing: .newItem) { }
             CommandGroup(replacing: .help) {
                 Button("Aide pour WildHiki") { openWindow(id: "aide") }
                     .keyboardShortcut("?", modifiers: .command)
