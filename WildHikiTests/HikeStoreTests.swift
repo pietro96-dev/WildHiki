@@ -495,4 +495,15 @@ struct HikeStoreTests {
         #expect(store.hikes.isEmpty)
         #expect(FileManager.default.fileExists(atPath: photo.path))
     }
+    
+    @Test func unNomDeDossierRelatifNeSortJamaisDuDossierDesMedias() {
+        let sb = Sandbox(); defer { sb.cleanUp() }
+        let store = sb.makeStore()
+        for name in [".", ".."] {
+            var h = makeHike("Test")
+            h.photoFolder = name
+            let parent = store.folder(for: h).deletingLastPathComponent().standardizedFileURL.path
+            #expect(parent == store.mediaRoot.standardizedFileURL.path)
+        }
+    }
 }

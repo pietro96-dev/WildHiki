@@ -225,8 +225,10 @@ final class HikeStore: ObservableObject {
     // MARK: Médias
 
     func folder(for hike: Hike) -> URL {
-        let name = hike.photoFolder.isEmpty
-            ? Hike.suggestedFolder(date: hike.date, name: hike.name) : hike.photoFolder
+        var name = hike.photoFolder
+        if name.isEmpty || name == "." || name == ".." {
+            name = Hike.suggestedFolder(date: hike.date, name: hike.name)
+        }
         return mediaRoot.appendingPathComponent(name, isDirectory: true)
     }
 
