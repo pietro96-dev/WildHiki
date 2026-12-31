@@ -139,6 +139,27 @@ struct GPXLoaderTests {
         #expect(r.coords.count == 2)
     }
     
+    @Test func quandLeFichierContientUneRouteEtUneTraceSeuleLaTraceEstUtilisee() {
+        let r = load("""
+        <gpx>
+        <rte>
+        <rtept lat="46.00" lon="7.0"></rtept>
+        <rtept lat="46.01" lon="7.0"></rtept>
+        <rtept lat="46.02" lon="7.0"></rtept>
+        </rte>
+        <trk><trkseg>
+        <trkpt lat="46.00" lon="7.0"></trkpt>
+        <trkpt lat="46.01" lon="7.0"></trkpt>
+        <trkpt lat="46.02" lon="7.0"></trkpt>
+        <trkpt lat="46.03" lon="7.0"></trkpt>
+        </trkseg></trk>
+        </gpx>
+        """)
+        #expect(r.error == nil)
+        #expect(r.coords.count == 4)
+        #expect(abs(r.totalKm - 3.34) < 0.1)
+    }
+    
     // MARK: Distance et repères
     
     @Test func laDistanceEstCalculeeEnKilometres() {
