@@ -36,7 +36,11 @@ enum HikePDF {
         
         let files = store.mediaFiles(for: hike, sort: .name)
         let (picked, total) = pickPhotos(files, cover: hike.coverFile)
-        let photos = (selected ?? picked).compactMap { thumbnail($0) }
+        let requested = selected ?? picked
+        let photos = requested.compactMap { thumbnail($0) }
+        if photos.count < requested.count {
+            warnings.append("\(requested.count - photos.count) photo(s) n'ont pas pu être lues : elles sont absentes du PDF.")
+        }
         
         var box = CGRect(x: 0, y: 0, width: pageW, height: pageH)
         guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else {
