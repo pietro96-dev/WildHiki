@@ -75,7 +75,7 @@ struct HelpView: View {
             HelpStep(2, "Si tu as le fichier GPX, choisis-le : l'app propose de remplir le départ, l'arrivée, la distance, les dénivelés et la durée en un clic (bouton **Appliquer**).")
             HelpStep(3, "Donne un nom à la randonnée. C'est la seule information obligatoire.")
             HelpStep(4, "Clique sur **Enregistrer** (ou Entrée). La randonnée apparaît dans la liste à gauche.")
-            HelpText("Pour une sortie pas encore faite, choisis le statut **Prévue** dans le formulaire : elle apparaît dans la section « Prévues » et un bouton **Marquer comme faite** s'affiche sur sa fiche.")
+            HelpText("Pour une sortie pas encore faite, choisis le statut **Prévue** dans le formulaire : elle apparaît dans la section « Prévues » et un bouton **Marquer comme faite** s'affiche sur sa fiche. Si sa date est dans le futur, elle passe à aujourd'hui.")
         }
     }
     
@@ -96,7 +96,7 @@ struct HelpView: View {
             HelpBullet("Sous le champ, glisse tes photos, tes vidéos ou un dossier entier dans la zone en pointillés, ou clique sur **Ajouter…**. Les fichiers sont copiés dans le dossier de la randonnée ; si un fichier du même nom existe déjà, la copie reçoit un numéro au lieu de le remplacer. Renseigne d'abord le nom de la randonnée.")
             HelpBullet("La **croix** sur une vignette retire le fichier de la grille. Un fichier que tu viens d'ajouter part tout de suite à la Corbeille ; un fichier qui existait déjà ne part à la Corbeille que quand tu cliques sur **Enregistrer** : avec **Annuler**, il reste en place. L'**étoile** choisit la photo de couverture, utilisée dans la liste et dans le PDF. Un second clic sur l'étoile revient à la couverture automatique.")
             HelpBullet("**Annuler** (ou Échap) : si tu as modifié quelque chose (un champ, ou une photo ajoutée ou retirée), l'app demande confirmation avant d'abandonner. Sans modification, le formulaire se ferme directement. En abandonnant, les fichiers ajoutés pendant cette session partent à la Corbeille.")
-            HelpText("Avant d'enregistrer, l'app te prévient si une randonnée faite a une durée ou une distance à zéro, ou si sa date est dans le futur. Tu peux enregistrer quand même.")
+            HelpText("Avant d'enregistrer, l'app te prévient si une randonnée faite a une durée ou une distance à zéro. Tu peux enregistrer quand même. En revanche, une randonnée faite ne peut pas avoir une date dans le futur : le bouton **Enregistrer** reste grisé tant que tu n'as pas corrigé la date ou choisi le statut **Prévue**.")
         }
     }
     
