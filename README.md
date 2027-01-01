@@ -28,7 +28,7 @@ Application macOS native, écrite en SwiftUI, qui sert de carnet personnel de ra
 - Carte par randonnée (plans Apple, cartes swisstopo) avec repères kilométriques et heure de passage, tracé coloré selon la cotation, survol du tracé et du sommet, et profil d'altitude interactif. La carte s'ouvre aussi en grand dans une fenêtre dédiée.
 - Carte globale de tous les tracés, avec regroupement des départs identiques, légende, filtre et zoom.
 - Photos et vidéos : glisser-déposer, grille arrondie avec zoom au survol, visionneuse avec zoom, fondu entre les photos, préchargement des voisines, choix de la photo de couverture et raccourcis clavier.
-- Recherche, tri, filtres (statut, cotation CAS, canton) et regroupement par année.
+- Recherche (nom, canton, accompagnants, remarque, marmottes observées), tri, filtres (statut, cotation CAS, canton) et regroupement par année.
 - Navigation au clavier dans la liste et interface harmonisée sur un thème vert (liste, fiche, formulaire, bilan).
 - Bilan statistique et export PDF d'une randonnée (infos, carte swisstopo, profil, remarque et photos au choix).
 - Enregistrement protégé : si le fichier ne peut pas être écrit, la modification est annulée et signalée. Copies automatiques de la liste (les 7 dernières), sauvegarde complète et restauration par zip, reconstitution en cas de fichier illisible.
