@@ -87,7 +87,7 @@ struct HelpView: View {
             HelpBullet("**Statut** : *Faite* ou *Prévue*. Une randonnée prévue n'a pas encore de marmottes ni de météo à noter.")
             HelpBullet("**Nom de la randonnée** : il est obligatoire. Les espaces au début et à la fin sont retirés, et un nom fait seulement d'espaces est refusé. Les caractères « / » et « : » ne peuvent pas figurer dans le nom d'un dossier : l'app les remplace automatiquement et te le signale dans le formulaire.")
             HelpBullet("**Départ et arrivée** : coordonnées au format « latitude, longitude ». Les parenthèses sont facultatives et tu peux écrire les décimales avec un point ou une virgule (par exemple 46,330880, 7,290696). Si le texte n'est pas reconnu, un message orange sous le champ rappelle le format. Elles servent pour la carte globale. Tu peux aussi laisser ces champs vides.")
-            HelpBullet("**Distance et dénivelés** : tu peux écrire un point ou une virgule.")
+            HelpBullet("**Distance et dénivelés** : tu peux écrire un point ou une virgule. Les valeurs sont toujours positives : un signe « - » est ignoré.")
             HelpBullet("**Météo** : écris librement ou clique sur les boutons proposés.")
             HelpBullet("**Marmottes** : dans la carte **Animaux**, choisis *Observées* ou *Non vues*. Ça apparaît sur la fiche et dans le PDF.")
             HelpBullet("**Remarque** : tape « - » puis espace (ou clique sur **Liste à puces**) pour créer une liste. Entrée continue la liste, Entrée sur une puce vide la termine.")
