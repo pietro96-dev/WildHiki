@@ -64,11 +64,7 @@ struct ContentView: View {
     }
     
     private func matches(_ h: Hike) -> Bool {
-        if !search.isEmpty {
-            let inName = h.name.localizedCaseInsensitiveContains(search)
-            let inCanton = h.canton.localizedCaseInsensitiveContains(search)
-            if !inName && !inCanton { return false }
-        }
+        if !h.matches(search: search) { return false }
         switch statusFilter {
         case .all: break
         case .done: if h.isPlanned { return false }

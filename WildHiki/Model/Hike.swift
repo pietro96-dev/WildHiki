@@ -72,4 +72,19 @@ struct Hike: Identifiable, Codable, Hashable {
     static func suggestedFolder(date: Date, name: String) -> String {
         "\(date.fileDayText) - \(safeFolderName(name))"
     }
+    
+    func matches(search text: String) -> Bool {
+        let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return true }
+        
+        let fields = [name, canton, companions, remark]
+        if fields.contains(where: { $0.localizedStandardContains(query) }) { return true }
+        
+        return marmots && !isPlanned && Hike.isMarmotQuery(query)
+    }
+
+    static func isMarmotQuery(_ text: String) -> Bool {
+        let q = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+        return q.count >= 4 && ("marmotte".hasPrefix(q) || q == "marmottes")
+    }
 }
