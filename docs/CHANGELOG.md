@@ -1,3 +1,32 @@
+## [1.3.1] - 2027-01-01
+
+### Ajouté
+- Recherche : la recherche porte aussi sur les accompagnants et la remarque, et « marmotte » affiche les randonnées faites avec des marmottes.
+- Formulaire : un message explique le format attendu quand les coordonnées ne sont pas reconnues.
+- Formulaire : une confirmation est demandée avant d'abandonner des modifications.
+- Export PDF : un message d'attente s'affiche pendant la création, et le téléchargement de la carte est limité dans le temps.
+
+### Bugs corrigés
+- Export PDF : une alerte prévient quand une photo illisible est absente du fichier.
+- Export PDF : les coordonnées s'affichent sans parenthèses, comme sur la fiche.
+- Copies automatiques : la copie du jour est aussi créée quand l'app revient au premier plan après un changement de jour.
+- GPX : quand un fichier contient une trace et une route, seule la trace est lue.
+- Filtres : les cantons vides n'apparaissent plus dans le menu.
+- Formulaire : un nom composé uniquement d'espaces est refusé.
+- Formulaire : une randonnée faite ne peut plus avoir une date dans le futur.
+- Formulaire : les champs numériques enregistrent la valeur absolue.
+- Fiche d'une randonnée : « Marquer comme faite » ramène la date à aujourd'hui pour une sortie future.
+- Fiche d'une randonnée : un chargement de GPX devenu inutile est ignoré.
+- Coordonnées : les nombres entiers sont acceptés.
+- Visionneuse : la couverture est retirée quand son fichier est supprimé.
+- Bilan : un record n'est affiché que s'il est supérieur à zéro.
+- Interface : les dates, les heures et les nombres restent en français, quelle que soit la langue du Mac.
+
+### Modifié
+- Code : la mise en page et le dessin de la carte du PDF sont séparés (`mapLayout`, `drawMap`).
+- Code : `FormCard`, `FormRow`, `FormMediaThumb`, `DecimalField`, `EditTile`, `DateField` et `RemarkEditor` sont déplacés dans `View/Components`, ce qui allège `HikeFormView`.
+- Code : du code répété est simplifié.
+
 ## [1.3.0] - 2026-12-31
 
 ### Ajouté
