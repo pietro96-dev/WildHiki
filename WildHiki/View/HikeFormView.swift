@@ -458,28 +458,9 @@ struct HikeFormView: View {
             .help(name)
     }
     
-    @FocusState private var remarkFocused: Bool
-    
     private var remarkCard: some View {
         FormCard("Remarque", icon: "text.bubble") {
-            HStack {
-                Button { addBullet() } label: {
-                    Label("Liste à puces", systemImage: "list.bullet")
-                }
-                .buttonStyle(.hover)
-                Spacer()
-                Text("Entrée = nouvelle ligne").font(.caption).foregroundStyle(.secondary)
-            }
-            TextEditor(text: $hike.remark)
-                .font(.body)
-                .scrollContentBackground(.hidden)
-                .frame(minHeight: 120)
-                .padding(6)
-                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
-                .focused($remarkFocused)
-                .onChange(of: hike.remark) { old, new in continueBullet(old, new) }
-                .overlay(RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(remarkFocused ? HoverTheme.color : Color.clear, lineWidth: 1.5))
+            RemarkEditor(text: $hike.remark)
         }
     }
     
@@ -652,30 +633,6 @@ struct HikeFormView: View {
                 gpxNotice = store.errorMessage ?? "Impossible de copier ce fichier GPX."
                 store.errorMessage = nil
             }
-        }
-    }
-    
-    private func addBullet() {
-        if hike.remark.isEmpty || hike.remark.hasSuffix("\n") {
-            hike.remark += "• "
-        } else {
-            hike.remark += "\n• "
-        }
-    }
-    
-    private func continueBullet(_ old: String, _ new: String) {
-        guard new.count > old.count else { return }
-        if new.hasSuffix("\n") {
-            let body = new.dropLast()
-            let lastLine = body.split(separator: "\n", omittingEmptySubsequences: false).last.map(String.init) ?? ""
-            if lastLine == "• " {
-                hike.remark = String(body.dropLast(2))
-            } else if lastLine.hasPrefix("• ") {
-                hike.remark = new + "• "
-            }
-        } else if new.hasSuffix("- ") {
-            let lastLine = new.split(separator: "\n", omittingEmptySubsequences: false).last.map(String.init) ?? ""
-            if lastLine == "- " { hike.remark = String(new.dropLast(2)) + "• " }
         }
     }
     
