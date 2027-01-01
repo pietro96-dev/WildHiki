@@ -109,4 +109,56 @@ struct HikeTests {
         #expect(coordinateDisplayText("(46.001361, 7.343110)") == "46.001361, 7.343110")
         #expect(coordinateDisplayText("46.9, 6.7") == "46.9, 6.7")
     }
+    
+    @Test func lAnneeEstCelleDeLaDate() {
+        var h = Hike()
+        h.date = ISO8601DateFormatter().date(from: "2026-06-15T12:00:00Z")!
+        #expect(h.year == 2026)
+    }
+    
+    @Test func demainEstDansLeFuturMaisPasAujourdHui() {
+        var h = Hike()
+        h.date = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
+        #expect(h.isInFuture)
+        h.date = Date()
+        #expect(!h.isInFuture)
+    }
+    
+    @Test func lePremierEnregistrementFigeLeDossierDesPhotos() {
+        var h = Hike()
+        h.name = "Col"
+        h.pinPhotoFolder()
+        let folder = Hike.suggestedFolder(date: h.date, name: "Col")
+        #expect(h.photoFolder == folder)
+        h.name = "Autre"
+        h.pinPhotoFolder()
+        #expect(h.photoFolder == folder)
+    }
+    
+    @Test func laCouvertureSeBasculeParNomDeFichier() {
+        var h = Hike()
+        h.toggleCover("a.jpg")
+        #expect(h.coverFile == "a.jpg")
+        h.toggleCover("b.jpg")
+        #expect(h.coverFile == "b.jpg")
+        h.toggleCover("b.jpg")
+        #expect(h.coverFile == "")
+    }
+    
+    @Test func laDateEtLeCantonSontSepares() {
+        var h = Hike()
+        h.canton = "Valais"
+        #expect(h.dateAndCanton().hasSuffix(" · Valais"))
+        h.canton = ""
+        #expect(!h.dateAndCanton().contains("·"))
+    }
+    
+    @Test func leFiltreDeStatutSelectionneLesRandonnees() {
+        var planned = Hike()
+        planned.isPlanned = true
+        let done = Hike()
+        #expect(StatusFilter.all.includes(planned) && StatusFilter.all.includes(done))
+        #expect(StatusFilter.done.includes(done) && !StatusFilter.done.includes(planned))
+        #expect(StatusFilter.planned.includes(planned) && !StatusFilter.planned.includes(done))
+    }
 }
