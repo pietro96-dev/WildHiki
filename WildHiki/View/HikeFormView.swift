@@ -671,18 +671,6 @@ struct HikeFormView: View {
         return false
     }
     
-    private func suggestionSummary(_ s: RouteData) -> String {
-        var parts = ["\(numberText(roundedKm(s), maxDecimals: 2)) km"]
-        if !s.profile.isEmpty {
-            let up = numberText(s.ascent, maxDecimals: 1)
-            let down = numberText(s.descent, maxDecimals: 1)
-            parts.append("+\(up) m / −\(down) m")
-        }
-        if let m = s.durationMinutes { parts.append(durationString(m)) }
-        parts.append("départ et arrivée")
-        return parts.joined(separator: " · ")
-    }
-    
     private func pickGPX() {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = false
@@ -790,25 +778,25 @@ struct DecimalField: View {
             .focused($focused)
             .onAppear { text = format(value) }
             .onChange(of: text) { _, new in
-                if let v = parse(new), v != value { value = v }
+                if let v = Self.parse(new), v != value { value = v }
             }
             .onChange(of: value) { _, new in
                 if !focused { text = format(new) }
             }
             .onChange(of: focused) { _, isFocused in
                 if !isFocused {
-                    if let v = parse(text) { value = rounded(v) }
+                    if let v = Self.parse(text) { value = rounded(v) }
                     text = format(value)
                 }
             }
     }
     
-    private func parse(_ s: String) -> Double? {
+    static func parse(_ s: String) -> Double? {
         let cleaned = s.replacingOccurrences(of: ",", with: ".")
             .filter { "0123456789.-".contains($0) }
         if cleaned.isEmpty { return 0 }
         guard cleaned.filter({ $0 == "." }).count <= 1 else { return nil }
-        return Double(cleaned)
+        return Double(cleaned).map { abs($0) }
     }
     
     private func rounded(_ v: Double) -> Double {
