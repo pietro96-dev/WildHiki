@@ -316,12 +316,12 @@ private struct PDFFirstPage: View {
                 if !(hike.start.isEmpty && hike.end.isEmpty) {
                     if hike.start == hike.end {
                         PDFRow(icon: "mappin.and.ellipse", color: HoverTheme.color,
-                               label: "Départ et arrivée", value: hike.start)
+                               label: "Départ et arrivée", value: coordinateDisplayText(hike.start))
                     } else {
                         PDFRow(icon: "figure.walk.departure", color: HoverTheme.color,
-                               label: "Départ", value: hike.start)
+                               label: "Départ", value: coordinateDisplayText(hike.start))
                         PDFRow(icon: "figure.walk.arrival", color: HoverTheme.color,
-                               label: "Arrivée", value: hike.end)
+                               label: "Arrivée", value: coordinateDisplayText(hike.end))
                     }
                 }
                 if !hike.topoSource.isEmpty {

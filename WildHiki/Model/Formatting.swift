@@ -58,6 +58,10 @@ extension Date {
     }
 }
 
+func coordinateDisplayText(_ text: String) -> String {
+    text.trimmingCharacters(in: CharacterSet(charactersIn: "() "))
+}
+
 func coordinate(from text: String) -> CLLocationCoordinate2D? {
     let cleaned = text
         .replacingOccurrences(of: "(", with: " ")
