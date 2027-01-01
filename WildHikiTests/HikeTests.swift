@@ -96,4 +96,12 @@ struct HikeTests {
         #expect(coordinate(from: "abc, 7") == nil)
         #expect(coordinate(from: "46.5, 200") == nil)
     }
+    
+    @Test func lesChampsNumeriquesEnregistrentLaValeurAbsolue() {
+        #expect(DecimalField.parse("-5.24") == 5.24)
+        #expect(DecimalField.parse("-5,24") == 5.24)
+        #expect(DecimalField.parse("5.24") == 5.24)
+        #expect(DecimalField.parse("") == 0)
+        #expect(DecimalField.parse("1.2.3") == nil)
+    }
 }
