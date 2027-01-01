@@ -184,19 +184,29 @@ struct StatsView: View {
         .background(Color.gray.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
     }
     
+    @ViewBuilder
     private var recordsCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Records").font(.headline)
-            HStack(alignment: .top, spacing: 10) {
-                if let h = selected.max(by: { $0.distanceKm < $1.distanceKm }) {
-                    recordTile("Plus longue distance", "point.topleft.down.to.point.bottomright.curvepath",
-                               .blue, h, h.distanceText)
-                }
-                if let h = selected.max(by: { $0.ascent < $1.ascent }) {
-                    recordTile("Plus gros dénivelé +", "arrow.up.right", HoverTheme.color, h, h.ascentText)
-                }
-                if let h = selected.max(by: { $0.durationMinutes < $1.durationMinutes }) {
-                    recordTile("Plus longue durée", "clock", .gray, h, h.durationText)
+        let longest = selected.max(by: { $0.distanceKm < $1.distanceKm })
+        let climb = selected.max(by: { $0.ascent < $1.ascent })
+        let slowest = selected.max(by: { $0.durationMinutes < $1.durationMinutes })
+        let hasRecord = (longest?.distanceKm ?? 0) > 0
+            || (climb?.ascent ?? 0) > 0
+            || (slowest?.durationMinutes ?? 0) > 0
+        
+        if hasRecord {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Records").font(.headline)
+                HStack(alignment: .top, spacing: 10) {
+                    if let h = longest, h.distanceKm > 0 {
+                        recordTile("Plus longue distance", "point.topleft.down.to.point.bottomright.curvepath",
+                                   .blue, h, h.distanceText)
+                    }
+                    if let h = climb, h.ascent > 0 {
+                        recordTile("Plus gros dénivelé +", "arrow.up.right", HoverTheme.color, h, h.ascentText)
+                    }
+                    if let h = slowest, h.durationMinutes > 0 {
+                        recordTile("Plus longue durée", "clock", .gray, h, h.durationText)
+                    }
                 }
             }
         }
