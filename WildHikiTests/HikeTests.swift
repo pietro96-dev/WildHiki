@@ -104,4 +104,9 @@ struct HikeTests {
         #expect(DecimalField.parse("") == 0)
         #expect(DecimalField.parse("1.2.3") == nil)
     }
+    
+    @Test func lAffichageDesCoordonneesRetireLesParentheses() {
+        #expect(coordinateDisplayText("(46.001361, 7.343110)") == "46.001361, 7.343110")
+        #expect(coordinateDisplayText("46.9, 6.7") == "46.9, 6.7")
+    }
 }
