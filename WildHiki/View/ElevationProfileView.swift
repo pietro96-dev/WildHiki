@@ -105,7 +105,7 @@ struct ElevationProfileView: View {
         HStack(spacing: 4) {
             Text(metersText(p.ele)).fontWeight(.semibold)
             if let t = p.time {
-                Text(t.formatted(date: .omitted, time: .shortened))
+                Text(t.timeText)
                     .foregroundStyle(.secondary)
             }
         }
@@ -119,7 +119,7 @@ struct ElevationProfileView: View {
     private func hoverText(_ h: ProfilePoint) -> String {
         var s = "\(numberText(h.km, maxDecimals: 1)) km · \(metersText(h.ele))"
         if let t = h.time {
-            s += " · " + t.formatted(date: .omitted, time: .shortened)
+            s += " · " + t.timeText
         }
         return s
     }

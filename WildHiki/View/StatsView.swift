@@ -230,7 +230,7 @@ struct StatsView: View {
                 .lineLimit(1).minimumScaleFactor(0.7)
             VStack(alignment: .leading, spacing: 2) {
                 Text(h.name).font(.callout).lineLimit(2).multilineTextAlignment(.leading)
-                Text(h.date.formatted(date: .abbreviated, time: .omitted))
+                Text(h.date.shortText)
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

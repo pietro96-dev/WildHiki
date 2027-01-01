@@ -18,13 +18,13 @@ struct HikeMapSheet: View {
     private var summitLabel: String? {
         guard let s = summit else { return nil }
         var text = metersText(s.ele)
-        if let t = s.time { text += " · " + t.formatted(date: .omitted, time: .shortened) }
+        if let t = s.time { text += " · " + t.timeText }
         return text
     }
     
     private func label(for p: ProfilePoint) -> String {
         var text = "\(numberText(p.km, maxDecimals: 1)) km · \(metersText(p.ele))"
-        if let t = p.time { text += " · " + t.formatted(date: .omitted, time: .shortened) }
+        if let t = p.time { text += " · " + t.timeText }
         return text
     }
     

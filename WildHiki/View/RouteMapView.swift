@@ -164,7 +164,7 @@ struct RouteMapView: NSViewRepresentable {
             let marks: [RouteAnnotation] = kmMarks.map { m in
                 let a = RouteAnnotation(); a.kind = .km(m.km); a.coordinate = m.coord
                 a.title = "\(m.km) km"
-                a.timeText = m.time.map { $0.formatted(date: .omitted, time: .shortened) }
+                a.timeText = m.time?.timeText
                 return a
             }
             map.addAnnotations(marks)

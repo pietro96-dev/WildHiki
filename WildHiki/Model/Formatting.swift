@@ -2,7 +2,7 @@ import Foundation
 import CoreLocation
 
 
-let appLocale = Locale(identifier: Locale.preferredLanguages.first ?? "fr_CH")
+let appLocale = Locale(identifier: "fr_CH")
 
 func durationString(_ minutes: Int) -> String {
     "\(minutes / 60) h \(String(format: "%02d", minutes % 60)) min"
