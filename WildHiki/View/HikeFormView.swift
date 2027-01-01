@@ -109,6 +109,12 @@ struct HikeFormView: View {
                 Label("Le nom est obligatoire", systemImage: "exclamationmark.circle")
                     .font(.caption)
                     .foregroundStyle(.orange)
+            } else if isFutureDone {
+                Label("Date dans le futur : choisis « Prévue » ou change la date",
+                      systemImage: "exclamationmark.circle")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .lineLimit(2)
             }
             Spacer()
             Button("Annuler") { cancel() }
@@ -119,7 +125,7 @@ struct HikeFormView: View {
             }
             .keyboardShortcut(.defaultAction)
             .buttonStyle(.hoverProminent)
-            .disabled(trimmedName.isEmpty)
+            .disabled(trimmedName.isEmpty || isFutureDone)
         }
         .padding(14)
     }
@@ -523,14 +529,15 @@ struct HikeFormView: View {
     
     // MARK: Logique
     
+    private var isFutureDone: Bool {
+        !hike.isPlanned && Calendar.current.startOfDay(for: hike.date) > Date()
+    }
+    
     private var warnings: [String] {
         var w: [String] = []
         if !hike.isPlanned {
             if hike.durationMinutes == 0 { w.append("La durée est à 0 h 00.") }
             if hike.distanceKm == 0 { w.append("La distance est à 0 km.") }
-            if Calendar.current.startOfDay(for: hike.date) > Date() {
-                w.append("La date est dans le futur, mais la randonnée n'est pas marquée « Prévue ».")
-            }
         }
         return w
     }
