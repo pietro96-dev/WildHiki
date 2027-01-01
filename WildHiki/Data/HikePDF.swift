@@ -120,8 +120,9 @@ enum HikePDF {
     
     nonisolated private static func fetchTile(z: Int, x: Int, y: Int) async -> Data? {
         let s = "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/\(z)/\(x)/\(y).jpeg"
-        guard let url = URL(string: s),
-              let (data, resp) = try? await URLSession.shared.data(from: url),
+        guard let url = URL(string: s) else { return nil }
+        let request = URLRequest(url: url, timeoutInterval: 15)
+        guard let (data, resp) = try? await URLSession.shared.data(for: request),
               (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return data
     }

@@ -636,9 +636,11 @@ struct ContentView: View {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         
         isExportingPDF = true
+        busyMessage = "Création du PDF…"
         Task {
             let outcome = await HikePDF.export(hike: hike, store: store, to: url, photos: photos)
             isExportingPDF = false
+            busyMessage = nil
             if let error = outcome.error {
                 backupMessage = "Export PDF impossible : \(error)"
             } else {
