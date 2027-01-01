@@ -82,20 +82,20 @@ struct HelpView: View {
     private var formPage: some View {
         HelpPage(title: "Créer et modifier", icon: "square.and.pencil") {
             HelpText("Pour modifier une randonnée existante : sélectionne-la puis clique sur **Modifier** (ou ⌘E). Un clic droit sur la liste propose aussi Modifier et Supprimer.")
-            HelpBullet("**Fichier GPX** : il est copié dans MesRandos/GPX. Si les valeurs du GPX diffèrent de ce que tu as saisi, un encadré les affiche avec le bouton **Appliquer**. La durée proposée vient des heures du GPX : elle inclut les pauses, donc elle peut être plus longue que ton temps de marche.")
+            HelpBullet("**Fichier GPX** : il est copié dans MesRandos/GPX. Si les valeurs du GPX diffèrent de ce que tu as saisi, un encadré les affiche avec le bouton **Appliquer**. La durée proposée vient des heures du GPX : elle inclut les pauses, donc elle peut être plus longue que ton temps de marche. Si le fichier contient à la fois une trace et une route, seule la trace est lue.")
             HelpBullet("**Cotation** : échelle CAS de T1 à T6. Couleurs : jaune pour T1, rouge pour T2 et T3, bleu pour T4 et plus.")
             HelpBullet("**Statut** : *Faite* ou *Prévue*. Une randonnée prévue n'a pas encore de marmottes ni de météo à noter.")
-            HelpBullet("**Nom de la randonnée** : les caractères « / » et « : » ne peuvent pas figurer dans le nom d'un dossier. L'app les remplace automatiquement et te le signale dans le formulaire.")
-            HelpBullet("**Départ et arrivée** : coordonnées au format « latitude, longitude ». Les parenthèses sont facultatives et tu peux écrire les décimales avec un point ou une virgule (par exemple 46,330880, 7,290696). Elles servent pour la carte globale. Tu peux aussi laisser ces champs vides.")
+            HelpBullet("**Nom de la randonnée** : il est obligatoire. Les espaces au début et à la fin sont retirés, et un nom fait seulement d'espaces est refusé. Les caractères « / » et « : » ne peuvent pas figurer dans le nom d'un dossier : l'app les remplace automatiquement et te le signale dans le formulaire.")
+            HelpBullet("**Départ et arrivée** : coordonnées au format « latitude, longitude ». Les parenthèses sont facultatives et tu peux écrire les décimales avec un point ou une virgule (par exemple 46,330880, 7,290696). Si le texte n'est pas reconnu, un message orange sous le champ rappelle le format. Elles servent pour la carte globale. Tu peux aussi laisser ces champs vides.")
             HelpBullet("**Distance et dénivelés** : tu peux écrire un point ou une virgule.")
             HelpBullet("**Météo** : écris librement ou clique sur les boutons proposés.")
             HelpBullet("**Marmottes** : dans la carte **Animaux**, choisis *Observées* ou *Non vues*. Ça apparaît sur la fiche et dans le PDF.")
             HelpBullet("**Remarque** : tape « - » puis espace (ou clique sur **Liste à puces**) pour créer une liste. Entrée continue la liste, Entrée sur une puce vide la termine.")
             HelpText("**Photos et vidéos**")
-            HelpBullet("Le champ **Dossier photos** contient seulement le nom du dossier, pas un chemin. Il est créé dans MesRandos/Medias. Laisse-le vide pour utiliser le nom proposé.")
+            HelpBullet("Le champ **Dossier photos** contient seulement le nom du dossier, pas un chemin. Il est créé dans MesRandos/Medias. Laisse-le vide pour utiliser le nom proposé. Renommer la randonnée ne renomme pas ce dossier : il garde son nom.")
             HelpBullet("Sous le champ, glisse tes photos, tes vidéos ou un dossier entier dans la zone en pointillés, ou clique sur **Ajouter…**. Les fichiers sont copiés dans le dossier de la randonnée ; si un fichier du même nom existe déjà, la copie reçoit un numéro au lieu de le remplacer. Renseigne d'abord le nom de la randonnée.")
             HelpBullet("La **croix** sur une vignette retire le fichier de la grille. Un fichier que tu viens d'ajouter part tout de suite à la Corbeille ; un fichier qui existait déjà ne part à la Corbeille que quand tu cliques sur **Enregistrer** : avec **Annuler**, il reste en place. L'**étoile** choisit la photo de couverture, utilisée dans la liste et dans le PDF. Un second clic sur l'étoile revient à la couverture automatique.")
-            HelpBullet("**Annuler** met à la corbeille les fichiers que tu viens d'ajouter pendant cette session.")
+            HelpBullet("**Annuler** (ou Échap) : si tu as modifié quelque chose (un champ, ou une photo ajoutée ou retirée), l'app demande confirmation avant d'abandonner. Sans modification, le formulaire se ferme directement. En abandonnant, les fichiers ajoutés pendant cette session partent à la Corbeille.")
             HelpText("Avant d'enregistrer, l'app te prévient si une randonnée faite a une durée ou une distance à zéro, ou si sa date est dans le futur. Tu peux enregistrer quand même.")
         }
     }
@@ -118,7 +118,7 @@ struct HelpView: View {
     private var listPage: some View {
         HelpPage(title: "Liste, recherche et filtres", icon: "list.bullet") {
             HelpBullet("La liste regroupe les randonnées par année, avec les randonnées prévues en haut. Clique sur la liste, puis utilise ↑ et ↓ pour passer d'une randonnée à l'autre.")
-            HelpBullet("**Rechercher** (⌘F) cherche dans le nom et le canton.")
+            HelpBullet("**Rechercher** (⌘F) cherche dans le nom, le canton, les accompagnants et la remarque, sans tenir compte des majuscules ni des accents. En écrivant « marmotte », la liste affiche aussi les randonnées où tu as vu des marmottes.")
             HelpBullet("Le sélecteur **Toutes / Faites / Prévues** filtre par statut.")
             HelpBullet("Le menu **Trier et filtrer** change l'ordre (date, distance, dénivelé, durée, nom) et filtre par difficulté et par canton. L'icône est pleine quand un de ces filtres est actif. **Réinitialiser les filtres** les enlève tous, y compris le statut.")
             HelpBullet("Quand tu ouvres une randonnée depuis la carte globale ou que tu en crées une, et qu'un filtre ou une recherche la cache, les filtres sont enlevés automatiquement pour qu'elle apparaisse dans la liste.")
@@ -179,7 +179,7 @@ struct HelpView: View {
                 ShortcutRow(keys: "⌘?", label: "Ouvrir cette aide")
                 Divider().padding(.vertical, 4)
                 ShortcutRow(keys: "Entrée", label: "Enregistrer (dans le formulaire)")
-                ShortcutRow(keys: "Échap", label: "Annuler et fermer (formulaire, cartes, visionneuse, fenêtres)")
+                ShortcutRow(keys: "Échap", label: "Annuler et fermer (formulaire, cartes, visionneuse, fenêtres). Le formulaire demande confirmation si tu as modifié quelque chose.")
                 Divider().padding(.vertical, 4)
                 ShortcutRow(keys: "← →", label: "Média précédent ou suivant (visionneuse)")
                 ShortcutRow(keys: "+ −", label: "Zoomer ou dézoomer sur une photo (visionneuse)")
