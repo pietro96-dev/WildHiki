@@ -66,13 +66,15 @@ func coordinate(from text: String) -> CLLocationCoordinate2D? {
     var parts = cleaned.split(whereSeparator: \.isWhitespace)
         .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ",")) }
         .filter { !$0.isEmpty }
-    if parts.count == 1 {
+    let separatedByCommaOnly = parts.count == 1
+    if separatedByCommaOnly {
         parts = parts[0].split(separator: ",").map(String.init)
     }
     guard parts.count == 2 else { return nil }
+    // Sans espace entre les deux nombres, la virgule est ambiguë : « 46,9 » pourrait être un seul nombre.
+    if separatedByCommaOnly, !parts.contains(where: { $0.contains(".") }) { return nil }
     let numbers = parts.map { $0.replacingOccurrences(of: ",", with: ".") }
-    guard numbers.allSatisfy({ $0.contains(".") }),
-          let lat = Double(numbers[0]), let lon = Double(numbers[1]),
+    guard let lat = Double(numbers[0]), let lon = Double(numbers[1]),
           abs(lat) <= 90, abs(lon) <= 180 else { return nil }
     return CLLocationCoordinate2D(latitude: lat, longitude: lon)
 }
