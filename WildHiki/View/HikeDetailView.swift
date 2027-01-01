@@ -33,9 +33,7 @@ struct HikeDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 HikeHeroHeader(hike: hike) {
-                    var h = hike
-                    h.isPlanned = false
-                    store.update(h)
+                    markAsDone()
                 }
                 
                 if isWide {
@@ -195,9 +193,7 @@ struct HikeDetailView: View {
                 if isImage {
                     Button(hike.coverFile == name ? "Revenir à la couverture automatique"
                            : "Définir comme photo de couverture") {
-                        var h = hike
-                        h.coverFile = (hike.coverFile == name) ? "" : name
-                        store.update(h)
+                        toggleCover(url)
                     }
                     Divider()
                 }
@@ -211,6 +207,19 @@ struct HikeDetailView: View {
                     reload()
                 }
             }
+    }
+    
+    private func markAsDone() {
+        var h = hike
+        h.isPlanned = false
+        let today = Calendar.current.startOfDay(for: Date())
+        if Calendar.current.startOfDay(for: h.date) > today {
+            if h.photoFolder.isEmpty {
+                h.photoFolder = Hike.suggestedFolder(date: h.date, name: h.name)
+            }
+            h.date = Date()
+        }
+        store.update(h)
     }
     
     private func reload() {
