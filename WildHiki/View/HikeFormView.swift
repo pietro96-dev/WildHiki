@@ -133,7 +133,7 @@ struct HikeFormView: View {
     // MARK: Cartes
     
     private var gpxCard: some View {
-        card("Fichier GPX", icon: "doc.text") {
+        FormCard("Fichier GPX", icon: "doc.text") {
             HStack {
                 Text(hike.gpxFile.isEmpty ? "Aucun fichier choisi" : hike.gpxFile)
                     .lineLimit(1).truncationMode(.middle)
@@ -206,25 +206,25 @@ struct HikeFormView: View {
     }
     
     private var routeCard: some View {
-        card("Itinéraire", icon: "map") {
-            field("Sommet") { TextField("Nom du sommet / itinéraire", text: $hike.name).formField() }
-            field("Date") { DateField(date: $hike.date) }
-            field("Statut") {
+        FormCard("Itinéraire", icon: "map") {
+            FormRow("Sommet") { TextField("Nom du sommet / itinéraire", text: $hike.name).formField() }
+            FormRow("Date") { DateField(date: $hike.date) }
+            FormRow("Statut") {
                 HoverSegmentedControl(options: [false, true], selection: $hike.isPlanned) {
                     $0 ? "Prévue" : "Faite"
                 }
                 .frame(width: 200)
             }
-            field("Canton") { TextField("Ex. Vaud", text: $hike.canton).formField() }
-            field("Départ") { TextField("lat, lon", text: $hike.start).formField() }
+            FormRow("Canton") { TextField("Ex. Vaud", text: $hike.canton).formField() }
+            FormRow("Départ") { TextField("lat, lon", text: $hike.start).formField() }
             coordinateHelp(hike.start, isStart: true)
-            field("Arrivée") { TextField("lat, lon", text: $hike.end).formField() }
+            FormRow("Arrivée") { TextField("lat, lon", text: $hike.end).formField() }
             coordinateHelp(hike.end, isStart: false)
         }
     }
     
     private var effortCard: some View {
-        card("Effort", icon: "figure.hiking") {
+        FormCard("Effort", icon: "figure.hiking") {
             HStack(spacing: 8) {
                 difficultyButton
                 Text("Échelle CAS").font(.caption).foregroundStyle(.secondary)
@@ -305,9 +305,9 @@ struct HikeFormView: View {
     }
     
     private var conditionsCard: some View {
-        card("Conditions", icon: "cloud.sun") {
-            field("Météo") { TextField("Ex. 20°C / soleil", text: $hike.weather).formField() }
-            field("") {
+        FormCard("Conditions", icon: "cloud.sun") {
+            FormRow("Météo") { TextField("Ex. 20°C / soleil", text: $hike.weather).formField() }
+            FormRow("") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 6)],
                           alignment: .leading, spacing: 6) {
                     ForEach(Weather.chips, id: \.word) { chip in
@@ -319,9 +319,9 @@ struct HikeFormView: View {
                     }
                 }
             }
-            field("Avec") { TextField("seul, avec …", text: $hike.companions).formField() }
+            FormRow("Avec") { TextField("seul, avec …", text: $hike.companions).formField() }
             if !companionSuggestions.isEmpty {
-                field("") {
+                FormRow("") {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 6)],
                               alignment: .leading, spacing: 6) {
                         ForEach(companionSuggestions, id: \.self) { name in
@@ -338,8 +338,8 @@ struct HikeFormView: View {
     }
     
     private var animalsCard: some View {
-        card("Animaux", icon: "pawprint") {
-            field("Marmottes") {
+        FormCard("Animaux", icon: "pawprint") {
+            FormRow("Marmottes") {
                 HoverSegmentedControl(options: [false, true], selection: $hike.marmots) {
                     $0 ? "Observées" : "Non vues"
                 }
@@ -349,18 +349,18 @@ struct HikeFormView: View {
     }
     
     private var filesCard: some View {
-        card("Photos et sources", icon: "folder") {
-            field("Dossier photos") {
+        FormCard("Photos et sources", icon: "folder") {
+            FormRow("Dossier photos") {
                 TextField("", text: $hike.photoFolder,
                           prompt: Text(Hike.suggestedFolder(date: hike.date, name: hike.name)))
                 .formField()
             }
-            field("") {
+            FormRow("") {
                 Text("Nom du dossier uniquement (pas un chemin). Les caractères / et : sont remplacés par un tiret -. Il est créé dans MesRandos/Medias. Laisse vide pour utiliser le nom proposé.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             mediaZone
-            field("Topo / source") { TextField("Lien ou référence", text: $hike.topoSource).formField() }
+            FormRow("Topo / source") { TextField("Lien ou référence", text: $hike.topoSource).formField() }
         }
     }
     
@@ -461,7 +461,7 @@ struct HikeFormView: View {
     @FocusState private var remarkFocused: Bool
     
     private var remarkCard: some View {
-        card("Remarque", icon: "text.bubble") {
+        FormCard("Remarque", icon: "text.bubble") {
             HStack {
                 Button { addBullet() } label: {
                     Label("Liste à puces", systemImage: "list.bullet")
@@ -485,38 +485,10 @@ struct HikeFormView: View {
     
     // MARK: Briques
     
-    private func card<Content: View>(_ title: String, icon: String,
-                                     @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Image(systemName: icon)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(HoverTheme.color)
-                    .frame(width: 30, height: 30)
-                    .background(HoverTheme.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
-                Text(title).font(.headline)
-            }
-            content()
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.08)))
-    }
-    
-    private func field<Content: View>(_ label: String,
-                                      @ViewBuilder content: () -> Content) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(label).foregroundStyle(.secondary)
-                .frame(width: 110, alignment: .leading)
-            content()
-        }
-    }
-    
     @ViewBuilder
     private func coordinateHelp(_ text: String, isStart: Bool) -> some View {
         if !text.trimmingCharacters(in: .whitespaces).isEmpty, coordinate(from: text) == nil {
-            field("") {
+            FormRow("") {
                 Text("Coordonnées non reconnues. Format attendu : latitude, longitude, par exemple 46.901500, 6.784891. Les décimales s'écrivent avec un point ou une virgule."
                      + (isStart ? " Sans fichier GPX, la randonnée n'apparaît pas sur la carte globale." : ""))
                     .font(.caption)
