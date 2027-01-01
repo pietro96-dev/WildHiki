@@ -286,6 +286,7 @@ struct MediaViewer: View {
             }
             return
         }
+        if isCover(file) { onToggleCover(file) }
         let newIndex = model.remove(at: current)
         index = newIndex
         if let newIndex, old == newIndex {
