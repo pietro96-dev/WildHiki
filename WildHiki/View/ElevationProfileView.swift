@@ -52,7 +52,7 @@ struct ElevationProfileView: View {
                     .foregroundStyle(HoverTheme.color)
                     .annotation(position: .top, spacing: 6,
                                 overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
-                        Text(hoverText(h))
+                        Text(h.hoverLabel)
                             .font(.caption.bold())
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(.regularMaterial, in: Capsule())
@@ -114,13 +114,5 @@ struct ElevationProfileView: View {
         .padding(.vertical, 2)
         .background(color.opacity(0.18), in: Capsule())
         .background(.regularMaterial, in: Capsule())
-    }
-    
-    private func hoverText(_ h: ProfilePoint) -> String {
-        var s = "\(numberText(h.km, maxDecimals: 1)) km · \(metersText(h.ele))"
-        if let t = h.time {
-            s += " · " + t.timeText
-        }
-        return s
     }
 }

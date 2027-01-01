@@ -30,10 +30,10 @@ struct StatsView: View {
     private let cal = Calendar.current
     
     private var done: [Hike] { store.hikes.filter { !$0.isPlanned } }
-    private var years: [Int] { Set(done.map { cal.component(.year, from: $0.date) }).sorted(by: >) }
+    private var years: [Int] { Set(done.map(\.year)).sorted(by: >) }
     private var selected: [Hike] {
         guard let year else { return done }
-        return done.filter { cal.component(.year, from: $0.date) == year }
+        return done.filter { $0.year == year }
     }
     
     private var totalKm: Double { selected.reduce(0) { $0 + $1.distanceKm } }
@@ -56,7 +56,7 @@ struct StatsView: View {
             }
         }
         return years.reversed().map { y in
-            let v = done.filter { cal.component(.year, from: $0.date) == y }
+            let v = done.filter { $0.year == y }
                 .reduce(0) { $0 + value($1) }
             return Bucket(id: y, label: String(y), value: v)
         }

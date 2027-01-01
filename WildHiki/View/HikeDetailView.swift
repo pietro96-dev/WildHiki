@@ -169,9 +169,18 @@ struct HikeDetailView: View {
     }
     
     private func toggleCover(_ url: URL) {
-        let name = url.lastPathComponent
         var h = hike
-        h.coverFile = (hike.coverFile == name) ? "" : name
+        h.toggleCover(url.lastPathComponent)
+        store.update(h)
+    }
+    
+    private func markAsDone() {
+        var h = hike
+        h.isPlanned = false
+        if h.isInFuture {
+            h.pinPhotoFolder()
+            h.date = Date()
+        }
         store.update(h)
     }
     
@@ -207,19 +216,6 @@ struct HikeDetailView: View {
                     reload()
                 }
             }
-    }
-    
-    private func markAsDone() {
-        var h = hike
-        h.isPlanned = false
-        let today = Calendar.current.startOfDay(for: Date())
-        if Calendar.current.startOfDay(for: h.date) > today {
-            if h.photoFolder.isEmpty {
-                h.photoFolder = Hike.suggestedFolder(date: h.date, name: h.name)
-            }
-            h.date = Date()
-        }
-        store.update(h)
     }
     
     private func reload() {

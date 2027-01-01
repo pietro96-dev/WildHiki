@@ -213,29 +213,19 @@ struct GlobalMapSheet: View {
     @State private var selectedIDs: [UUID] = []
     @State private var hoveredID: UUID?
     
-    enum Status: String, CaseIterable {
-        case all = "Toutes"
-        case done = "Faites"
-        case planned = "Prévues"
-    }
-    
-    @State private var status: Status = .all
+    @State private var status: StatusFilter = .all
     @State private var showLegend = false
     
     private var years: [Int] {
-        Set(store.hikes.map { Calendar.current.component(.year, from: $0.date) }).sorted(by: >)
+        Set(store.hikes.map(\.year)).sorted(by: >)
     }
     
     private var periodOptions: [Int?] { [nil] + years.map { Optional($0) } }
     
     private var visible: [Hike] {
         store.hikes.filter { h in
-            if let y = year, Calendar.current.component(.year, from: h.date) != y { return false }
-            switch status {
-            case .all: return true
-            case .done: return !h.isPlanned
-            case .planned: return h.isPlanned
-            }
+            if let y = year, h.year != y { return false }
+            return status.includes(h)
         }
     }
     
@@ -334,7 +324,7 @@ struct GlobalMapSheet: View {
                 y.map { String($0) } ?? "Toutes les années"
             }
             .help("Choisir la période")
-            HoverSegmentedControl(options: Status.allCases, selection: $status) { $0.rawValue }
+            HoverSegmentedControl(options: StatusFilter.allCases, selection: $status) { $0.label }
                 .frame(width: 180)
                 .help("Afficher les randonnées faites, prévues, ou toutes")
             HoverSegmentedControl(options: RouteMapStyle.allCases, selection: $mapStyle) { $0.rawValue }

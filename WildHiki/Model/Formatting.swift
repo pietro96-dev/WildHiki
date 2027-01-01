@@ -82,3 +82,25 @@ func coordinate(from text: String) -> CLLocationCoordinate2D? {
           abs(lat) <= 90, abs(lon) <= 180 else { return nil }
     return CLLocationCoordinate2D(latitude: lat, longitude: lon)
 }
+
+extension Hike {
+    func dateAndCanton(long: Bool = false) -> String {
+        [long ? date.longText : date.shortText, canton]
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
+    }
+}
+
+extension ProfilePoint {
+    var hoverLabel: String {
+        var text = "\(numberText(km, maxDecimals: 1)) km · \(metersText(ele))"
+        if let time { text += " · " + time.timeText }
+        return text
+    }
+
+    var elevationLabel: String {
+        var text = metersText(ele)
+        if let time { text += " · " + time.timeText }
+        return text
+    }
+}

@@ -15,18 +15,7 @@ struct HikeMapSheet: View {
     
     private var summit: ProfilePoint? { profile.max(by: { $0.ele < $1.ele }) }
     
-    private var summitLabel: String? {
-        guard let s = summit else { return nil }
-        var text = metersText(s.ele)
-        if let t = s.time { text += " · " + t.timeText }
-        return text
-    }
-    
-    private func label(for p: ProfilePoint) -> String {
-        var text = "\(numberText(p.km, maxDecimals: 1)) km · \(metersText(p.ele))"
-        if let t = p.time { text += " · " + t.timeText }
-        return text
-    }
+    private var summitLabel: String? { summit?.elevationLabel }
     
     var body: some View {
         VStack(spacing: 0) {
@@ -37,7 +26,7 @@ struct HikeMapSheet: View {
                          style: mapStyle,
                          recenter: recenter,
                          highlight: hoverPoint?.coord,
-                         highlightLabel: hoverPoint.map { label(for: $0) },
+                         highlightLabel: hoverPoint?.hoverLabel,
                          lineColor: Cotation.nsColor(forLevel: hike.topLevel),
                          emphasized: true,
                          summit: summit,

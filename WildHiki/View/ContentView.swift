@@ -26,6 +26,13 @@ enum StatusFilter: String, CaseIterable, Identifiable {
         case .planned: return "Prévues"
         }
     }
+    func includes(_ h: Hike) -> Bool {
+        switch self {
+        case .all: return true
+        case .done: return !h.isPlanned
+        case .planned: return h.isPlanned
+        }
+    }
 }
 
 struct HikeGroup: Identifiable {
@@ -65,11 +72,7 @@ struct ContentView: View {
     
     private func matches(_ h: Hike) -> Bool {
         if !h.matches(search: search) { return false }
-        switch statusFilter {
-        case .all: break
-        case .done: if h.isPlanned { return false }
-        case .planned: if !h.isPlanned { return false }
-        }
+        if !statusFilter.includes(h) { return false }
         if let d = difficultyFilter {
             let parts = h.difficulty.split(separator: "/").map(String.init)
             if !parts.contains(d) { return false }
@@ -100,8 +103,7 @@ struct ContentView: View {
         
         let done = filtered.filter { !$0.isPlanned }
         if sort == .dateDesc || sort == .dateAsc {
-            let cal = Calendar.current
-            let dict = Dictionary(grouping: done) { cal.component(.year, from: $0.date) }
+            let dict = Dictionary(grouping: done, by: \.year)
             var years = dict.keys.sorted()
             if sort == .dateDesc { years.reverse() }
             for y in years {
@@ -630,8 +632,6 @@ struct ContentView: View {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.pdf]
         let base = Hike.suggestedFolder(date: hike.date, name: hike.name)
-            .replacingOccurrences(of: "/", with: "-")
-            .replacingOccurrences(of: ":", with: "-")
         panel.nameFieldStringValue = "\(base).pdf"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         

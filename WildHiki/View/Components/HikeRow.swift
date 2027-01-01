@@ -20,7 +20,7 @@ struct HikeRow: View {
                     .foregroundStyle(primaryText)
                     .lineLimit(2)
                 HStack(spacing: 6) {
-                    Text([hike.date.shortText, hike.canton].filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text(hike.dateAndCanton())
                         .font(.caption)
                         .foregroundStyle(secondaryText)
                     if hike.isPlanned { plannedBadge }

@@ -73,6 +73,20 @@ struct Hike: Identifiable, Codable, Hashable {
         "\(date.fileDayText) - \(safeFolderName(name))"
     }
     
+    var year: Int { Calendar.current.component(.year, from: date) }
+
+    var isInFuture: Bool { Calendar.current.startOfDay(for: date) > Date() }
+
+    mutating func pinPhotoFolder() {
+        if photoFolder.isEmpty {
+            photoFolder = Hike.suggestedFolder(date: date, name: name)
+        }
+    }
+    
+    mutating func toggleCover(_ fileName: String) {
+        coverFile = (coverFile == fileName) ? "" : fileName
+    }
+    
     func matches(search text: String) -> Bool {
         let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return true }

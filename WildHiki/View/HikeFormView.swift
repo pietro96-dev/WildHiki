@@ -443,9 +443,7 @@ struct HikeFormView: View {
             }
             .overlay(alignment: .bottomLeading) {
                 if isImage {
-                    Button {
-                        hike.coverFile = (hike.coverFile == name) ? "" : name
-                    } label: {
+                    Button { hike.toggleCover(name) } label: {
                         Image(systemName: isCover ? "star.fill" : "star")
                             .font(.caption)
                             .foregroundStyle(isCover ? Color.yellow : Color.white)
@@ -530,7 +528,7 @@ struct HikeFormView: View {
     // MARK: Logique
     
     private var isFutureDone: Bool {
-        !hike.isPlanned && Calendar.current.startOfDay(for: hike.date) > Date()
+        !hike.isPlanned && hike.isInFuture
     }
     
     private var warnings: [String] {
@@ -544,9 +542,7 @@ struct HikeFormView: View {
     
     private func save() {
         if store.writeFailed { store.retrySaving() }
-        if hike.photoFolder.isEmpty {
-            hike.photoFolder = Hike.suggestedFolder(date: hike.date, name: hike.name)
-        }
+        hike.pinPhotoFolder()
         hike.name = trimmedName
         guard !store.isReadOnly, store.checkTrashable(toTrash), onSave(hike) else {
             reportSaveError()
@@ -593,9 +589,7 @@ struct HikeFormView: View {
     
     private func addMedia(_ urls: [URL]) {
         guard canAddMedia else { return }
-        if hike.photoFolder.isEmpty {
-            hike.photoFolder = Hike.suggestedFolder(date: hike.date, name: hike.name)
-        }
+        hike.pinPhotoFolder()
         let copied = store.importMedia(urls, into: hike)
         addedURLs += copied
         if let message = store.errorMessage {
