@@ -343,6 +343,7 @@ struct HikeDetailView: View {
         let result = await Task.detached(priority: .userInitiated) {
             GPXLoader.load(from: url)
         }.value
+        guard !Task.isCancelled else { return }
         route = result.coords
         profile = result.profile
         kmMarks = result.kmMarks
