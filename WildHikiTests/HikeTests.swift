@@ -161,4 +161,28 @@ struct HikeTests {
         #expect(StatusFilter.done.includes(done) && !StatusFilter.done.includes(planned))
         #expect(StatusFilter.planned.includes(planned) && !StatusFilter.planned.includes(done))
     }
+    
+    @Test func unTiretEtUnEspaceDebutentUneListeAPuces() {
+        #expect(BulletList.continued(from: "", to: "- ") == "• ")
+        #expect(BulletList.continued(from: "Début\n", to: "Début\n- ") == "Début\n• ")
+    }
+    
+    @Test func entreeApresUnePuceCreeUneNouvellePuce() {
+        #expect(BulletList.continued(from: "• un", to: "• un\n") == "• un\n• ")
+    }
+    
+    @Test func entreeSurUnePuceVideTermineLaListe() {
+        #expect(BulletList.continued(from: "• un\n• ", to: "• un\n• \n") == "• un\n")
+    }
+    
+    @Test func lesSuppressionsEtLesLignesSansPuceNeChangentRien() {
+        #expect(BulletList.continued(from: "• un\n• ", to: "• un\n•") == nil)
+        #expect(BulletList.continued(from: "abc", to: "abc\n") == nil)
+    }
+    
+    @Test func lAjoutDUnePuceVaALaLigne() {
+        #expect(BulletList.adding(to: "") == "• ")
+        #expect(BulletList.adding(to: "Texte") == "Texte\n• ")
+        #expect(BulletList.adding(to: "Texte\n") == "Texte\n• ")
+    }
 }
