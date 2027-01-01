@@ -31,6 +31,9 @@ flowchart LR
 | Ajouter une préférence | `@AppStorage("nom") private var … = valeurParDéfaut` dans chaque vue qui la lit : même clé, même valeur |
 | Changer le nombre de copies automatiques | `dailyCopiesToKeep` dans `Backup.swift`, la constante `promisedDailyCopies` de `HikeStoreTests`, `HelpView.swift` et le README |
 | Ajouter une opération qui modifie les données | La commencer par `canModify()`, l'annuler entièrement si elle échoue, puis ajouter un test dans `HikeStoreTests` avec `Sandbox` |
+| Changer le filtre Toutes / Faites / Prévues | `StatusFilter` (et `includes(_:)`) dans `ContentView` : la liste et la carte globale l'utilisent |
+| Changer les champs cherchés ou la règle « marmotte » | `Hike.matches(search:)` et `isMarmotQuery`, puis l'aide et `HikeTests` |
+| Ajouter une règle réutilisée sur les randonnées (année, date, dossier…) | L'extension de `Hike` dans `Hike.swift` (pas dans une vue), avec un test dans `HikeTests` |
 
 Après toute modification de comportement visible, mettre à jour `HelpView.swift`.
 
@@ -88,4 +91,10 @@ git switch develop
 10. Installer l'app sur un second compte macOS et lancer le premier démarrage.
 11. Rendre le dossier `MesRandos` non modifiable (`chmod 555`) : la bannière « Enregistrement impossible » apparaît et les modifications sont refusées ; après `chmod 755`, « Réessayer » la retire.
 12. Supprimer une randonnée avec mise à la corbeille : le dossier de photos et le GPX sont dans la Corbeille (aucun test automatique ne le vérifie).
-13. Lancer les tests (⌘U) : tous passent.
+13. Un GPX qui contient une trace et une route : les chiffres ne sont pas doublés.
+14. Une randonnée « Faite » avec une date future : « Enregistrer » est grisé. « Marquer comme faite » sur une sortie future passe la date à aujourd'hui.
+15. Annuler un formulaire modifié demande confirmation ; sans modification, il se ferme directement.
+16. Rechercher un accompagnant, un mot de la remarque et « marmotte ».
+17. Lancer l'app avec `-AppleLanguages (en) -AppleLocale en_US` (Edit Scheme > Run > Arguments) : dates, heures, nombres et fenêtres système restent en français.
+18. Saisir `-5,24` dans la distance : la valeur devient 5,24.
+19. Lancer les tests (⌘U) : tous passent.

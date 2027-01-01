@@ -1,6 +1,6 @@
 # WildHiki — Documentation technique
 
-*Mise à jour le 31 décembre 2026, pour la version 1.3.0.*
+*Mise à jour le 1er janvier 2027, pour la version 1.3.1.*
 
 WildHiki est un carnet de randonnées pour macOS, écrit en SwiftUI, pour un usage personnel. Chaque randonnée a une fiche (chiffres, tracé GPX, profil d'altitude, photos, remarque) exportable en PDF. Les données sont des fichiers locaux : pas de compte, pas de serveur.
 
@@ -70,11 +70,11 @@ flowchart LR
 
 | Dossier | Fichiers (rôle) |
 |---|---|
-| `Model/` | `Hike` (modèle, extensions médias), `Cotation` (niveaux et couleurs CAS), `GPX` (lecture, profil, dénivelés), `Formatting` (nombres, dates, coordonnées), `Weather` (déduction du temps) |
+| `Model/` | `Hike` (modèle, recherche, année, date future, dossier photos, couverture), `Cotation` (niveaux et couleurs CAS), `GPX` (lecture, profil, dénivelés), `Formatting` (nombres, dates, heures, coordonnées, étiquettes du profil), `Weather` (déduction du temps) |
 | `Data/` | `HikeStore` (état, enregistrement, suppression, médias, GPX), `Backup` (copies automatiques, restaurations, zip), `Recovery` (fichier illisible, reconstitution), `TrackCache` (tracés de la carte globale), `HikePDF` (export), `ImageLoading` (réduction des images, `ImageCache`), `MediaMetadata` (infos d'un fichier, date de prise de vue, tri des photos) |
 | `View/` | `ContentView`, `HikeDetailView`, `HikeFormView`, `HikeMapSheet`, `PDFPhotoPicker`, `RouteMapView`, `RouteMapStyle`, `GlobalMapView`, `ElevationProfileView`, `MediaViewer`, `MediaViewerModel`, `StatsView`, `HelpView` |
-| `View/Components/` | `Hover…` (survol, menus, curseur), `FormField`, `HikeHeroHeader`, `HikeRow`, `PhotoTile`, `StatChip`, `StatTile`, `ViewerIconButton`, `WeatherStyle`, `SidebarCollapseFix` |
-| `WildHikiTests/` | `HikeStoreTests`, `GPXLoaderTests`, `DataFormatTests`, `Support/TestSupport` (voir section 8) |
+| `View/Components/` | `Hover…` (survol, menus, curseur), `FormField`, `FormCard` (`FormCard`, `FormRow`), `FormInputs` (`DecimalField`, `EditTile`, `DateField`), `FormMediaThumb`, `RemarkEditor` (`RemarkEditor`, `BulletList`), `HikeHeroHeader`, `HikeRow`, `PhotoTile`, `StatChip`, `StatTile`, `ViewerIconButton`, `WeatherStyle`, `SidebarCollapseFix` |
+| `WildHikiTests/` | `HikeStoreTests`, `GPXLoaderTests`, `DataFormatTests`, `HikeTests`, `HikePDFTests`, `Support/TestSupport` (voir section 8) |
 
 ## 2. Données
 
@@ -99,7 +99,7 @@ La lecture des coordonnées est unique : `coordinate(from:)` (`Formatting.swift`
 ├── GPX/                                GPX copiés (jamais déplacés)
 ├── Medias/<photoFolder>/               Photos et vidéos d'une randonnée
 ├── Sauvegardes/
-│   ├── randos-AAAA-MM-JJ.json          Copie automatique du jour de lancement (7 gardées)
+│   ├── randos-AAAA-MM-JJ.json          Copie automatique du jour (à l'ouverture et au retour au premier plan, 7 gardées)
 │   └── randos-AAAA-MM-JJ-HHmmss.json   Anciennes copies manuelles (avant 1.3.0), jamais supprimées
 ├── randos.avant-restauration-….json    État gardé avant une restauration
 └── randos.corrompu-….json              Fichier illisible gardé avant réparation
@@ -155,7 +155,7 @@ stateDiagram-v2
     Demarrage : Démarrage
 ```
 
-Au démarrage, une lecture réussie déclenche `dailySnapshot()` : une copie du jour de lancement (refaite si elle existe mais est illisible), les 7 plus récentes sont gardées, et un échec de copie est signalé. Une lecture ratée bloque l'écriture pour ne jamais écraser un fichier abîmé. Quand une écriture échoue, le changement est annulé, `writeFailed` passe à vrai et toute modification est refusée jusqu'à « Réessayer ». `isReadOnly` vaut vrai dans les deux cas.
+Au démarrage (lecture réussie) et à chaque retour de l'app au premier plan, `dailySnapshot()` crée la copie du jour si elle manque (refaite si elle existe mais est illisible) ; les 7 plus récentes sont gardées, et un échec de copie est signalé. Une lecture ratée bloque l'écriture pour ne jamais écraser un fichier abîmé. Quand une écriture échoue, le changement est annulé, `writeFailed` passe à vrai et toute modification est refusée jusqu'à « Réessayer ». `isReadOnly` vaut vrai dans les deux cas.
 
 | Méthode | Fichier | Rôle |
 |---|---|---|
@@ -179,13 +179,15 @@ Toute opération qui remplace la liste passe par `replaceKeepingCopy` : refus si
 
 ```mermaid
 flowchart LR
-    F["Fichier GPX"] --> P["Lecture XMLParser tolérante<br/>trkpt et rtept, virgule décimale,<br/>dates ISO 8601"]
+    F["Fichier GPX"] --> P["Lecture XMLParser tolérante<br/>trace (trkpt), sinon route (rtept),<br/>virgule décimale, dates ISO 8601"]
     P --> B["build"]
     B --> K["Repères km<br/>pas 1, 2, 5, 10, 20 ou 50 km<br/>12 repères au plus"]
     B --> PR["Profil<br/>400 à 800 points<br/>altitude lissée sur 5 points"]
     B --> D["Dénivelés<br/>seuil 3 m, arrondi 0,1 m"]
     B --> T["Durée<br/>dernier moins premier horodatage<br/>pauses incluses"]
 ```
+
+Si le fichier contient une trace d'au moins deux points, la route est ignorée : les deux décrivent souvent le même parcours, et les lire ensemble doublerait les chiffres.
 
 Les altitudes ne sont utilisées que si au moins 90 % des points en ont une. Sans altitude, le profil est vide, les dénivelés valent 0 et le formulaire ne les propose pas.
 
@@ -231,7 +233,7 @@ flowchart TD
 
 - **Pages** (595 × 842 pt, rendues par `ImageRenderer`, mode clair forcé) : 1 fiche (chiffres, infos, carte, profil, remarque courte) ; 2 remarque longue (au-delà de 380 caractères ou 6 lignes, ou 200 caractères ou 4 lignes avec un topo) ; 3 photos.
 - **Carte** : zoom 5 à 17, tuiles de 256 px assemblées dans 1030 × 420 px ; tracé en couleur de la cotation. La mention swisstopo doit y rester.
-- **Réserves** (n'empêchent pas l'export) : GPX illisible ; carte non téléchargée ; tuiles manquantes (zones grises, fréquent hors de Suisse). Aucune réserve sans GPX.
+- **Réserves** (n'empêchent pas l'export) : GPX illisible ; carte non téléchargée ; tuiles manquantes (zones grises, fréquent hors de Suisse) ; photo illisible. Aucune réserve sans GPX.
 - La date et le canton sont joints par « · » en ignorant les segments vides ; départ et arrivée sont masqués s'ils sont vides.
 
 ## 6. Règles à ne pas casser
@@ -254,10 +256,14 @@ flowchart TD
 | Dans `MediaViewer`, ne charger le média qu'une fois à la suppression | Un double appel relance les vidéos |
 | Garder la mention swisstopo sur la carte du PDF | Attribution des données |
 | Tout changement de comportement visible : mettre à jour `HelpView.swift` | L'aide doit rester exacte |
+| Lire l'année avec `Hike.year`, la date future avec `Hike.isInFuture`, figer le dossier photos avec `pinPhotoFolder()` avant de changer le nom ou la date, et basculer la couverture avec `toggleCover(_:)` | Ces règles sont écrites une seule fois, testées dans `HikeTests` |
+| Une randonnée faite ne peut pas avoir une date future (`isFutureDone` bloque l'enregistrement, « Marquer comme faite » ramène la date à aujourd'hui) ; les champs numériques gardent la valeur absolue (`DecimalField.parse`) | Cohérence de la liste, du bilan et des chiffres |
+| Afficher dates, heures et nombres avec `appLocale` (`fr_CH`) ou `timeText`, jamais avec `.formatted(` sans locale | L'interface est en français, quelle que soit la langue du Mac |
+| La recherche passe par `Hike.matches(search:)` | Un seul endroit pour les champs cherchés et la règle « marmotte » |
 
 ## 7. Limites connues et suite
 
-- **Copies automatiques** : elles ne sont créées qu'au lancement. Si l'app reste ouverte plusieurs jours, aucune nouvelle copie n'est faite avant le prochain lancement.
+- **Copies automatiques** : elles sont créées à l'ouverture et quand l'app revient au premier plan après un changement de jour. Si l'app reste au premier plan sans interruption au-delà de minuit, la copie du nouveau jour attend le prochain retour au premier plan. Si la copie échoue (disque plein), l'alerte peut réapparaître à chaque retour au premier plan.
 - **Fichiers gardés** : `randos.avant-restauration-….json` et `randos.corrompu-….json` ne sont jamais supprimés par l'app (voulu) ; ils se nettoient à la main.
 - **Restauration d'un zip** : le zip est entièrement décompressé dans un dossier temporaire avant la confirmation ; il faut donc de la place pour un gros zip. Les fichiers sont ensuite déplacés, pas copiés.
 - **Fenêtres à taille fixe** (feuilles : formulaire 560 × 720, carte globale 1100 × 680, grande carte 1100 × 780, bilan 700 × 740, choix des photos 860 × 600) : macOS les replace pour qu'elles restent visibles. À revoir plus tard.
@@ -273,6 +279,8 @@ Les tests utilisent Swift Testing et se lancent avec ⌘U.
 | `HikeStoreTests` | Enregistrement, copies automatiques, restaurations, zip, reconstitution, imports, échecs d'écriture, suppression |
 | `GPXLoaderTests` | Lecture, distance, repères, durée, altitude et dénivelé, uniquement par `GPXLoader.load(from:)` |
 | `DataFormatTests` | Lecture d'un `randos.json` de la 1.2.2, valeurs par défaut des anciens fichiers, noms des champs enregistrés |
+| `HikeTests` | Fonctions de `Hike` (cantons, recherche et « marmotte », année, date future, dossier photos, couverture, date et canton), filtre de statut, coordonnées, saisie numérique, liste à puces |
+| `HikePDFTests` | Carte du PDF (zoom, tuiles, tracé, points, mention swisstopo) et export (nombre de pages, remarque longue, photo, photo illisible, GPX illisible, emplacement impossible) |
 | `Support/TestSupport` | `Sandbox` (dossier temporaire, droits, nettoyage), `makeHike`, condition `permissionsEnforced` |
 
 Règles pour écrire un test :
@@ -283,4 +291,5 @@ Règles pour écrire un test :
 - **Éviter les valeurs limites** : ne pas tomber pile sur un seuil de l'algorithme (300 m, 90 %, 3 m).
 - **Les tests de droits** (`chmod`) sont ignorés en administrateur (`.permissionsEnforced`).
 - **Aucun test ne met de vrais fichiers à la corbeille** : à tester à la main.
+- **Aucun test ne touche au réseau** : les tuiles de la carte du PDF sont fabriquées dans le test.
 - **Modifier un test uniquement** quand on change volontairement un comportement promis. `lesNomsDesChampsEnregistresNeChangentPas` échoue volontairement quand on ajoute un champ à `Hike` : mettre à jour la liste et ajouter la ligne `decodeIfPresent` correspondante.
